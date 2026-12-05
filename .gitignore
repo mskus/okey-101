@@ -1,0 +1,23 @@
+# Dependencies & Build Artifacts
+node_modules/
+www/
+dist/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/keystore.properties
+
+# Signing Keys & Secrets (NEVER commit!)
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.local
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.iml

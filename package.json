@@ -1,0 +1,30 @@
+{
+  "name": "okey-101-matik",
+  "version": "2.0.0",
+  "private": true,
+  "description": "101 Matik — Canlı 101 Okey Skor & Masa Takip Platformu (Web + Google Play Android / iOS)",
+  "scripts": {
+    "dev": "npx serve . -l 8080",
+    "sync:web": "node scripts/sync-web.js",
+    "mobile:init:android": "npm run sync:web && npx cap add android",
+    "mobile:init:ios": "npm run sync:web && npx cap add ios",
+    "mobile:sync": "npm run sync:web && npx cap sync",
+    "android:debug": "npm run mobile:sync && cd android && ./gradlew assembleDebug",
+    "android:aab": "npm run mobile:sync && cd android && ./gradlew bundleRelease",
+    "android:apk": "npm run mobile:sync && cd android && ./gradlew assembleRelease",
+    "mobile:android": "npx cap open android",
+    "mobile:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^6.0.0",
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/haptics": "^6.0.0",
+    "@capacitor/share": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/ios": "^6.0.0"
+  }
+}

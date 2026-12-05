@@ -1,0 +1,22 @@
+{
+  "appId": "com.okey101.matik",
+  "appName": "101 Matik",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1000,
+      "backgroundColor": "#0b1117",
+      "showSpinner": false
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+
+    "config": {
+      "monetization": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      },
+      "site": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      },
+      "mobile": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      },
+      "adminAuth": {
+        ".read": false,
+        ".write": false
+      }
+    },
+
+    "onlineUsers": {
+      ".read": true,
+      "$connId": {
+        ".write": true,
+        ".validate": "!newData.exists() || (newData.hasChildren(['name', 'time']) && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('time').isNumber())"
+      }
+    },
+
+    "roomCodes": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "!newData.exists() || ($code.matches(/^[A-Z0-9]{6}$/) && newData.child('roomId').isString() && newData.child('roomId').val().length <= 32)"
+      }
+    },
+
+    "lobiler": {
+      ".read": true,
+      "$roomId": {
+        ".write": true,
+        "meta": {
+          ".validate": "newData.hasChildren(['name', 'createdAt', 'createdBy']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('createdBy').isString() && newData.child('createdBy').val().length <= 32 && newData.child('createdAt').isNumber()"
+        },
+        "state": {
+          "roomName": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "mode": {
+            ".validate": "newData.val() === 'single' || newData.val() === 'team'"
+          },
+          "screen": {
+            ".validate": "newData.val() === 'setup' || newData.val() === 'game'"
+          }
+        },
+        "chat": {
+          "$msgId": {
+            ".validate": "newData.hasChildren(['from', 'text', 'ts']) && newData.child('from').isString() && newData.child('from').val().length <= 32 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 500 && newData.child('ts').isNumber()"
+          }
+        },
+        "onlineUsers": {
+          "$connId": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['name', 'time']) && newData.child('name').isString() && newData.child('name').val().length <= 32)"
+          }
+        }
+      }
+    },
+
+    "analytics": {
+      "ads": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "totals": {
+          "$slotId": {
+            "$metric": {
+              ".write": "$metric === 'impressions' || $metric === 'clicks'",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() === data.val() + 1)"
+            }
+          }
+        },
+        "daily": {
+          "$day": {
+            "$metric": {
+              ".write": "$metric === 'impressions' || $metric === 'clicks'",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() === data.val() + 1)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,16 +1,17 @@
 {
-  "name": "101 Matik — Canlı Masa",
+  "name": "101 Matik — Canlı 101 Okey Skor & Masa Takibi",
   "short_name": "101 Matik",
-  "description": "101 Okey lobisi, gelişmiş skor takibi ve adisyon sistemi.",
+  "description": "Arkadaşlarınızla anlık senkronize 101 Okey yazboz, çarpan hesaplama ve masa adisyonu.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0f0f1a",
-  "theme_color": "#8b5cf6",
+  "background_color": "#0b1117",
+  "theme_color": "#10b981",
   "orientation": "portrait-primary",
+  "categories": ["games", "utilities", "entertainment"],
   "icons": [
     {
-      "src": "logo.png",
+      "src": "icon.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
@@ -18,7 +19,8 @@
     {
       "src": "logo.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

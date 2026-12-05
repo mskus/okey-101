@@ -2,52 +2,97 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#8b5cf6">
-    <meta name="description" content="101 Okey canlı masa, skor ve adisyon takibi.">
-    <title>101 Matik — Canlı Çoklu Masa</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="101 Matik — Arkadaşlarınızla canlı senkronize 101 Okey skor takibi, eşli/tekli hesaplama, masa adisyonu ve kurallar rehberi.">
+    <meta name="keywords" content="101 okey, okey skor takip, 101 hesaplama, okey yazboz, canlı okey masası, 101 matik">
+    <meta property="og:title" content="101 Matik — Canlı 101 Okey Skor & Masa Takibi">
+    <meta property="og:description" content="Masadaki herkesle anlık senkronize 101 Okey yazboz, otomatik çarpan hesaplama ve adisyon takibi.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="logo.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>101 Matik — Canlı 101 Okey Skor &amp; Masa Takibi</title>
+
     <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style.css?v=2.0">
-  
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css?v=3.0">
+
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-database-compat.js"></script>
 </head>
 
 <body>
-    <div class="bg-orb orb-1"></div>
-    <div class="bg-orb orb-2"></div>
-    <div class="bg-orb orb-3"></div>
+    <div id="announcement-bar" class="announcement-bar" hidden></div>
 
-    <div class="container" id="app">
+    <div class="app-shell" id="app">
         <div class="loading-screen">
-            <div class="spinner"></div>
-            <p>Sunucuya bağlanılıyor...</p>
+            <div class="spinner" aria-label="Yükleniyor"></div>
+            <p>101 Matik hazırlanıyor...</p>
         </div>
     </div>
 
-    <div id="toast-container"></div>
+    <div id="toast-container" aria-live="polite"></div>
 
-    <!-- Room invite (link + QR) -->
-    <div id="invite-modal" class="modal-overlay" onclick="if(event.target===this)closeInviteModal()">
+    <!-- Cookie / AdSense Consent Banner -->
+    <aside id="cookie-consent-banner" class="cookie-banner" role="dialog" aria-label="Çerez Tercihleri" hidden>
+        <div class="cookie-banner-content">
+            <p>
+                Deneyiminizi iyileştirmek ve ücretsiz hizmet sunabilmek adına reklam ve analiz çerezleri kullanıyoruz.
+                <button type="button" class="link-inline" onclick="openStaticPage('privacy')">Gizlilik Politikası</button>
+            </p>
+            <div class="cookie-banner-actions">
+                <button type="button" class="btn-outline btn-sm" onclick="AdManager.essentialOnlyConsent()">Sadece Zorunlu</button>
+                <button type="button" class="btn-primary btn-sm" onclick="AdManager.acceptConsent()">Kabul Et</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Force Update Modal (Mobile App Remote Config) -->
+    <div id="force-update-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="force-update-title">
+        <div class="modal-card">
+            <h3 id="force-update-title">Güncelleme Gerekli</h3>
+            <p id="force-update-desc" class="modal-desc"></p>
+            <div class="modal-actions">
+                <a id="force-update-link" class="btn-primary btn-link" href="#" target="_blank" rel="noopener noreferrer">Şimdi Güncelle</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Room Invite Modal (Code + Link + QR) -->
+    <div id="invite-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title" onclick="if(event.target===this)closeInviteModal()">
         <div class="modal-card invite-modal-card" onclick="event.stopPropagation()">
-            <h3>🔗 Masa daveti</h3>
-            <p class="invite-hint">Linki paylaşın veya QR kodu telefonla taratın.</p>
+            <h3 id="invite-modal-title">Masaya Davet Et</h3>
+            <p class="modal-desc">Arkadaşlarınız masa kodunu girerek veya QR kodu okutarak anında katılabilir.</p>
+            <div class="invite-code-box" id="invite-code-box">
+                <span class="invite-code-label">MASA KODU</span>
+                <div class="invite-code-row">
+                    <strong id="invite-code-value" class="invite-code-value">------</strong>
+                    <button type="button" class="btn-outline btn-sm" onclick="copyRoomCodeFromModal()">Kodu Kopyala</button>
+                </div>
+            </div>
             <div id="invite-qr-host" class="invite-qr-host"></div>
             <pre id="invite-url-text" class="invite-url-text"></pre>
             <div class="modal-actions">
-                <button type="button" class="btn-primary" onclick="copyInviteUrlFromModal()">Kopyala</button>
                 <button type="button" class="btn-outline" onclick="closeInviteModal()">Kapat</button>
+                <button type="button" class="btn-secondary" id="btn-native-share" onclick="shareRoomLink()">Paylaş</button>
+                <button type="button" class="btn-primary" onclick="copyInviteUrlFromModal()">Linki Kopyala</button>
             </div>
         </div>
     </div>
 
     <!-- Edit Score Modal -->
-    <div id="edit-modal" class="modal-overlay">
-        <div class="modal-card modal-card-edit">
-            <h3>✏️ Skor Düzenle</h3>
-            <p id="edit-modal-desc" class="edit-modal-desc"></p>
+    <div id="edit-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" onclick="if(event.target===this)closeEditModal()">
+        <div class="modal-card modal-card-edit" onclick="event.stopPropagation()">
+            <h3 id="edit-modal-title">Skoru Düzenle</h3>
+            <p id="edit-modal-desc" class="modal-desc"></p>
             <div id="edit-modal-round-wrap" class="edit-modal-round-wrap" hidden>
                 <div class="edit-modal-score-field">
                     <label id="edit-round-label-0" for="edit-round-score-0"></label>
@@ -71,69 +116,77 @@
                 <input type="number" id="edit-modal-input-penalty" inputmode="numeric" placeholder="Yeni değer">
             </div>
             <div class="modal-actions">
-                <button class="btn-outline" onclick="closeEditModal()">İptal</button>
-                <button class="btn-primary" onclick="confirmEditScore()">Kaydet</button>
+                <button type="button" class="btn-outline" onclick="closeEditModal()">İptal</button>
+                <button type="button" class="btn-primary" onclick="confirmEditScore()">Kaydet</button>
             </div>
         </div>
     </div>
 
     <!-- Join Room Password Modal -->
-    <div id="password-modal" class="modal-overlay">
-        <div class="modal-card">
-            <h3>🔒 Şifreli Masa</h3>
-            <p>Bu masa şifre korumalıdır.</p>
-            <input type="password" id="password-modal-input" placeholder="Masa Şifresi">
+    <div id="password-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="password-modal-title" onclick="if(event.target===this)closePasswordModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 id="password-modal-title">Şifreli Masa</h3>
+            <p class="modal-desc">Bu masaya katılmak için belirlenen şifreyi girin.</p>
+            <input type="password" id="password-modal-input" placeholder="Masa şifresi" autocomplete="off">
             <div class="modal-actions">
-                <button class="btn-outline" onclick="closePasswordModal()">İptal</button>
-                <button class="btn-primary" onclick="confirmJoinWithPassword()">Gir</button>
+                <button type="button" class="btn-outline" onclick="closePasswordModal()">İptal</button>
+                <button type="button" class="btn-primary" onclick="confirmJoinWithPassword()">Katıl</button>
             </div>
         </div>
     </div>
 
     <!-- Delete Room Password Modal -->
-    <div id="delete-modal" class="modal-overlay">
-        <div class="modal-card">
-            <h3>🗑️ Masa Sil</h3>
-            <p>Bu şifreli masayı silmek için şifreyi girin.</p>
-            <input type="password" id="delete-modal-input" placeholder="Masa Şifresi">
+    <div id="delete-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" onclick="if(event.target===this)closeDeleteModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 id="delete-modal-title">Masayı Sil</h3>
+            <p class="modal-desc">Bu şifreli masayı kalıcı olarak silmek için şifreyi doğrulayın.</p>
+            <input type="password" id="delete-modal-input" placeholder="Masa şifresi" autocomplete="off">
             <div class="modal-actions">
-                <button class="btn-outline" onclick="closeDeleteModal()">İptal</button>
-                <button class="btn-danger" onclick="confirmDeleteWithPassword()">Sil</button>
+                <button type="button" class="btn-outline" onclick="closeDeleteModal()">İptal</button>
+                <button type="button" class="btn-danger" onclick="confirmDeleteWithPassword()">Sil</button>
             </div>
         </div>
     </div>
 
     <!-- Adisyon Price Edit Modal -->
-    <div id="adisyon-price-modal" class="modal-overlay">
-        <div class="modal-card">
-            <h3>✏️ Fiyat Düzenle</h3>
-            <p id="adisyon-price-desc"></p>
-            <input type="number" id="adisyon-price-input" placeholder="Yeni Fiyat (₺)">
+    <div id="adisyon-price-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="adisyon-price-title" onclick="if(event.target===this)closeAdisyonPriceModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 id="adisyon-price-title">Fiyat Düzenle</h3>
+            <p id="adisyon-price-desc" class="modal-desc"></p>
+            <input type="number" id="adisyon-price-input" inputmode="numeric" placeholder="Yeni Fiyat (₺)">
             <div class="modal-actions">
-                <button class="btn-outline" onclick="closeAdisyonPriceModal()">İptal</button>
-                <button class="btn-primary" onclick="confirmAdisyonPriceEdit()">Kaydet</button>
+                <button type="button" class="btn-outline" onclick="closeAdisyonPriceModal()">İptal</button>
+                <button type="button" class="btn-primary" onclick="confirmAdisyonPriceEdit()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Penalty Modal -->
+    <div id="custom-penalty-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="custom-penalty-title" onclick="if(event.target===this)closeCustomPenaltyModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 id="custom-penalty-title">Ceza Puanı Ekle</h3>
+            <p id="custom-penalty-desc" class="modal-desc"></p>
+            <div class="quick-penalty-chips">
+                <button type="button" class="chip-btn" onclick="quickAddPenalty(101)">+101 (İşlek / Okey)</button>
+                <button type="button" class="chip-btn" onclick="quickAddPenalty(202)">+202</button>
+                <button type="button" class="chip-btn" onclick="quickAddPenalty(-101)">−101 (Düzeltme)</button>
+            </div>
+            <input type="number" id="custom-penalty-input" inputmode="numeric" placeholder="Özel ceza puanı (Örn: 50)">
+            <div class="modal-actions">
+                <button type="button" class="btn-outline" onclick="closeCustomPenaltyModal()">İptal</button>
+                <button type="button" class="btn-danger" onclick="confirmCustomPenalty()">Ekle</button>
             </div>
         </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <div id="custom-penalty-modal" class="modal-overlay">
-        <div class="modal-card">
-            <h3>⚠️ Ceza Ekle</h3>
-            <p id="custom-penalty-desc"></p>
-            <input type="number" id="custom-penalty-input" inputmode="numeric" placeholder="Ceza puanı (Örn: 50)">
-            <div class="modal-actions">
-                <button class="btn-outline" onclick="closeCustomPenaltyModal()">İptal</button>
-                <button class="btn-danger" onclick="confirmCustomPenalty()">Ekle</button>
-            </div>
-        </div>
-    </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    
-    <script src="script.js?v=2.0"></script>
-    
+    <script src="mobile-bridge.js?v=3.0"></script>
+    <script src="api-client.js?v=3.0"></script>
+    <script src="ads.js?v=3.0"></script>
+    <script src="script.js?v=3.0"></script>
+
     <script>
-        if ('serviceWorker' in navigator) {
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch(function () {});
             });

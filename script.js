@@ -1,1993 +1,2401 @@
-/* ============================================
-   101 OKEY PRO — MULTIPLAYER LOBBY SYSTEM
-   Firebase Realtime Database | Gamified UI
-   ============================================ */
+/* ============================================================
+   101 MATİK — PUBLIC MULTI-USER WEB & MOBILE CLIENT (v3.0)
+   Live Sync | AdSense/AdMob Ready | Focus-Safe UI
+   ============================================================ */
 
-const firebaseConfig = { 
-    databaseURL: "https://okey-ef015-default-rtdb.europe-west1.firebasedatabase.app/" 
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
+(function (global) {
+    'use strict';
 
-/* ============================================
-   CONSTANTS
-   ============================================ */
-const WIN_SCORES = {
-    normal: -101,
-    joker: -202,
-    elden: -202,
-    elden_joker: -404
-};
+    const db = Okey101API.getDb();
 
-const TYPE_LABELS = {
-    normal: "Normal",
-    joker: "Joker",
-    elden: "Elden",
-    elden_joker: "Elden+Jkr"
-};
+    /* ============================================
+       CONSTANTS
+       ============================================ */
+    const WIN_SCORES = {
+        normal: -101,
+        joker: -202,
+        elden: -202,
+        elden_joker: -404
+    };
 
-const MULTIPLIERS = {
-    normal: 1,
-    joker: 2,
-    elden: 2,
-    elden_joker: 4
-};
+    const TYPE_LABELS = {
+        normal: 'Normal',
+        joker: 'Joker',
+        elden: 'Elden',
+        elden_joker: 'Elden+Jkr'
+    };
 
-const DEFAULT_ADISYON_ITEMS = [
-    { id: 'cay', name: 'Çay', icon: '🍵', price: 15, qty: 0 },
-    { id: 'su', name: 'Su', icon: '💧', price: 10, qty: 0 },
-    { id: 'tost', name: 'Tost', icon: '🥪', price: 45, qty: 0 },
-    { id: 'kahve', name: 'Kahve', icon: '☕', price: 35, qty: 0 },
-    { id: 'soda', name: 'Soda', icon: '🥤', price: 12, qty: 0 },
-    { id: 'cips', name: 'Cips', icon: '🥔', price: 25, qty: 0 },
-];
+    const MULTIPLIERS = {
+        normal: 1,
+        joker: 2,
+        elden: 2,
+        elden_joker: 4
+    };
 
-const FUN_ADJECTIVES = [
-    'Şanslı', 'Hızlı', 'Zeki', 'Cesur', 'Efsane', 'Gizemli', 'Uykusuz', 
-    'Agresif', 'Kurnaz', 'Çılgın', 'Komik', 'Acımasız', 'Tatlı', 'Racon', 
-    'Sessiz', 'Geveze', 'Zehir', 'Usta', 'Çaylak', 'Kıdemli', 'Afili', 'Atarlı'
-];
+    const SCORE_EMPTY_PENALTY = 202;
 
-const FUN_NOUNS = [
-    'Okeyci', 'Yancı', 'Iskata', 'Per', 'Çifte', 'Gösterge', 'Aslan', 'Kartal', 
-    'Vip', 'Patron', 'Dayı', 'Ağa', 'Reis', 'Kral', 'Kraliçe', 'Başkan', 
-    'Hayalet', 'Ninja', 'Şövalye', 'Samuray', 'Ejderha', 'Fırtına'
-];
-const SCORE_EMPTY_PENALTY = 202;
-const SCORE_NORMAL_WIN = 101;
+    const FUN_ADJECTIVES = [
+        'Şanslı', 'Hızlı', 'Zeki', 'Cesur', 'Efsane', 'Kurnaz', 'Usta',
+        'Afili', 'Atak', 'Sakin', 'Keskin', 'Parlak', 'Dinamik', 'Stratejik'
+    ];
 
-/* ============================================
-   UTILITIES
-   ============================================ */
-const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => document.querySelectorAll(sel);
+    const FUN_NOUNS = [
+        'Okeyci', 'Per', 'Çifte', 'Gösterge', 'Kartal', 'Aslan', 'Kaptan',
+        'Şampiyon', 'Oyuncu', 'Lider', 'Stratejist', 'Şövalye'
+    ];
 
-function generateId() {
-    return Math.random().toString(36).substring(2, 10) + Date.now().toString(36).substring(2, 6);
-}
+    const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
+    const THEME_STORAGE_KEY = 'okey_theme';
+    const MUTE_STORAGE_KEY = 'okey_muted';
 
-function generateFunName() {
-    const adj = FUN_ADJECTIVES[Math.floor(Math.random() * FUN_ADJECTIVES.length)];
-    const noun = FUN_NOUNS[Math.floor(Math.random() * FUN_NOUNS.length)];
-    const num = Math.floor(Math.random() * 900) + 100;
-    return adj + noun + num;
-}
+    /* ============================================
+       UTILITIES
+       ============================================ */
+    const $ = (sel) => document.querySelector(sel);
 
-function getUserName() {
-    let name = localStorage.getItem('okey_user_name');
-    if (!name) {
-        name = generateFunName();
-        localStorage.setItem('okey_user_name', name);
+    function escapeHtml(str) {
+        if (str == null) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
-    return name;
-}
 
-function setUserName(name) {
-    if (name && name.trim()) {
-        localStorage.setItem('okey_user_name', name.trim());
+    function generateFunName() {
+        const adj = FUN_ADJECTIVES[Math.floor(Math.random() * FUN_ADJECTIVES.length)];
+        const noun = FUN_NOUNS[Math.floor(Math.random() * FUN_NOUNS.length)];
+        const num = Math.floor(Math.random() * 900) + 100;
+        return adj + noun + num;
+    }
+
+    function getUserName() {
+        let name = localStorage.getItem('okey_user_name');
+        if (!name || !name.trim()) {
+            name = generateFunName();
+            localStorage.setItem('okey_user_name', name);
+        }
+        return name.trim();
+    }
+
+    function setUserName(name) {
+        const trimmed = String(name || '').trim().slice(0, 24);
+        if (!trimmed) return false;
+        localStorage.setItem('okey_user_name', trimmed);
         return true;
     }
-    return false;
-}
 
-// Bildirim ikonları — tüm toast fonksiyonlarında ortak kullanılır
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
-
-// Ekranda bildirim mesajı gösterir; ses çalmak için audioManager'ı kullanır
-function showToast(message, type = 'info') {
-    const container = $('#toast-container');
-    if (!container) return;
-    audioManager.play(type); 
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.innerHTML = `
-        <span>${TOAST_ICONS[type] || 'ℹ️'}</span>
-        <span>${message}</span>
-        <div class="toast-progress" style="animation-duration: 3s;"></div>
-    `;
-    container.appendChild(toast);
-    setTimeout(() => toast.remove(), 3000);
-}
-
-// "Geri Al" butonu içeren özel toast gösterir; 5 sn sonra otomatik kapanır
-function showUndoToast(message, type = 'warning') {
-    const container = $('#toast-container');
-    if (!container) return;
-    clearUndoToastTimer();
-    const toast = document.createElement('div');
-    toast.className = `toast toast-undo ${type}`;
-    toast.innerHTML = `
-        <span>${TOAST_ICONS[type] || 'ℹ️'}</span>
-        <span class="toast-undo-msg">${message}</span>
-        <button type="button" class="btn-undo-toast" onclick="performUndo()">Geri Al</button>
-        <div class="toast-progress" style="animation-duration: 5s;"></div>
-    `;
-    container.appendChild(toast);
-    undoToastTimer = setTimeout(() => {
-        toast.remove();
-        undoToastTimer = null;
-    }, 5000);
-}
-
-// JSON serileştirme ile derin kopya alır (undo için anlık durum snapshot'ı)
-function deepCloneState(src) {
-    return JSON.parse(JSON.stringify(src));
-}
-
-// Aktif undo sayacını iptal eder, referansı sıfırlar
-function clearUndoToastTimer() {
-    if (undoToastTimer) {
-        clearTimeout(undoToastTimer);
-        undoToastTimer = null;
+    function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
     }
-}
 
-
-// Önceki state snapshot'ına geri döner ve Firebase'e kaydeder
-window.performUndo = function() {
-    if (!previousState || !roomRef) return;
-    clearUndoToastTimer();
-    const t = document.querySelector('.toast.toast-undo');
-    if (t) t.remove();
-    state = deepCloneState(previousState);
-    previousState = null;
-    saveState();
-    render();
-    showToast('İşlem geri alındı.', 'info');
-};
-
-/* ============================================
-   TEMA & SES YÖNETİMİ
-   ============================================ */
-const THEME_STORAGE_KEY = 'okey_theme';
-const MUTE_STORAGE_KEY  = 'okey_muted';
-
-// Kayıtlı tema tercihini body sınıfına uygular
-function applySavedTheme() {
-    const light = localStorage.getItem(THEME_STORAGE_KEY) === 'light';
-    document.body.classList.toggle('light-theme', light);
-}
-
-// Tema ikonunu mevcut duruma göre döndürür
-function getThemeToggleIcon() {
-    return document.body.classList.contains('light-theme') ? '🌙' : '☀️';
-}
-
-// Temayı aydınlık/karanlık arasında değiştirir ve kaydeder
-window.toggleTheme = function() {
-    const next = document.body.classList.toggle('light-theme');
-    localStorage.setItem(THEME_STORAGE_KEY, next ? 'light' : 'dark');
-    if (currentRoomId) render(); else renderLobby();
-};
-
-/**
- * Merkezi ses yöneticisi — tüm new Audio() çağrıları buradan geçer.
- */
-const audioManager = {
-    urls: {
-        // Oyun olayı sesleri (Yeni ve Yüksek Kaliteli)
-        join_room:   'https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3', // Odaya giriş (Yumuşak pop)
-        add_penalty: 'https://assets.mixkit.co/active_storage/sfx/2997/2997-preview.mp3', // Ceza yeme (Buzzer/Hata)
-        round_end:   'https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3', // El bitimi (Zafer zili)
-        game_over:   'https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3', // Masa kapatma (Oyun bitişi)
-        
-        // Toast bildirim sesleri
-        success: 'https://cdn.freesound.org/previews/256/256113_3263906-lq.mp3',
-        error:   'https://cdn.freesound.org/previews/362/362204_6750864-lq.mp3',
-        warning: 'https://cdn.freesound.org/previews/414/414209_5121236-lq.mp3',
-        info:    'https://cdn.freesound.org/previews/399/399934_1409058-lq.mp3',
-    },
-    // Sessiz modda veya URL yoksa çıkar; autoplay engeli sessizce yutulur
-    play(key) {
-        if (localStorage.getItem(MUTE_STORAGE_KEY) === '1') return;
-        const url = this.urls[key];
-        if (!url) return;
-        try {
-            const a = new Audio(url);
-            // Oyun içi olay sesleri daha yüksek (0.70), normal bildirimler daha düşük (0.45) olsun
-            a.volume = key in { success: 1, error: 1, warning: 1, info: 1 } ? 0.45 : 0.70;
-            a.play().catch(() => {});
-        } catch (_) {}
+    function formatDuration(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
     }
-};
 
-// Sesin kapalı olup olmadığını kontrol eder
-function isAudioMuted() {
-    return localStorage.getItem(MUTE_STORAGE_KEY) === '1';
-}
+    function copyToClipboard(text, successMsg) {
+        const msg = successMsg || 'Kopyalandı!';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text)
+                .then(() => showToast(msg, 'success'))
+                .catch(() => fallbackCopy(text, msg));
+        } else {
+            fallbackCopy(text, msg);
+        }
+    }
 
-// Ses durumunu tersine çevirir ve arayüzü günceller
-window.toggleMute = function() {
-    localStorage.setItem(MUTE_STORAGE_KEY, isAudioMuted() ? '0' : '1');
-    if (currentRoomId) render(); else renderLobby();
-};
-
-// Ses ikonunu mevcut mute durumuna göre döndürür
-function getMuteToggleIcon() {
-    return isAudioMuted() ? '🔇' : '🔊';
-}
-
-function headerThemeMuteButtonsHTML() {
-    return `<button type="button" class="btn-outline btn-icon" onclick="toggleTheme()" title="Gündüz / Gece">${getThemeToggleIcon()}</button>
-            <button type="button" class="btn-outline btn-icon" onclick="toggleMute()" title="Ses">${getMuteToggleIcon()}</button>`;
-}
-
-// Metni panoya kopyalar; modern API yoksa eski execCommand yöntemine döner
-function copyToClipboard(text) {
-    const onSuccess = () => showToast('Kopyalandı!', 'success');
-    if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(onSuccess);
-    } else {
+    function fallbackCopy(text, msg) {
         const ta = document.createElement('textarea');
         ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand('copy');
+        try {
+            document.execCommand('copy');
+            showToast(msg, 'success');
+        } catch (_) {
+            showToast('Kopyalanamadı.', 'error');
+        }
         document.body.removeChild(ta);
-        onSuccess();
-    }
-}
-
-// Milisaniyeyi SS:DD veya SS:DD:SS formatına dönüştürür
-function formatDuration(ms) {
-    const totalSec = Math.floor(ms / 1000);
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    const pad = (n) => n.toString().padStart(2, '0');
-    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-}
-
-/* ============================================
-   DEVICE & IP
-   ============================================ */
-let clientIP = "Yükleniyor...";
-let deviceType = (/Android/i.test(navigator.userAgent)) ? "📱 Android" : 
-                 (/iPhone|iPad|iPod/i.test(navigator.userAgent)) ? "📱 iOS" : 
-                 (/Windows/i.test(navigator.userAgent)) ? "💻 Windows" : 
-                 (/Mac/i.test(navigator.userAgent)) ? "💻 MacOS" : "🖥️ Cihaz";
-
-fetch('https://api.ipify.org?format=json')
-    .then(r => r.json())
-    .then(d => { clientIP = d.ip; })
-    .catch(() => { clientIP = "Bulunamadı"; });
-
-/* ============================================
-   STATE
-   ============================================ */
-let currentUser = getUserName();
-let currentRoomId = null;
-let lastScreenBeforeRules = null;
-let roomRef = null;
-let presenceRef = null;
-let roomPresenceRef = null;
-let activeUsersGlobal = 0;
-let activeUsersRoom = 0;
-let isDataLoaded = false;
-let timerInterval = null;
-let editTargetIndex = null;
-let editTargetType = null;
-let pendingJoinRoomId = null;
-let pendingDeleteRoomId = null;
-let pendingAdisyonItemId = null;
-let prevTotals = [0, 0, 0, 0];
-let newHistoryIds = new Set();
-let lobbyListRef = null;
-let roomChatRef = null;
-
-const ROOM_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-
-
-// Kurallar butonuna tıkladığında bu fonksiyon çalışmalı
-window.openRules = function() {
-    // 1. Nereden geldiğimizi hafızaya al
-    if (!currentRoomId) {
-        lastScreenBeforeRules = 'lobby'; // Lobi ekranındaysak
-    } else {
-        lastScreenBeforeRules = state.screen; // Masa kurma veya oyun ekranındaysak
     }
 
-    // 2. Senin rehber HTML kodlarını buraya ekleyerek ekranı çizdir
-    const app = $('#app');
-    app.innerHTML = `
-        <div class="game-header screen-enter" style="margin-bottom: 20px;">
-            <div style="display:flex; align-items:center; gap:15px;">
-                <button class="btn-outline btn-icon" onclick="closeRules()" style="width:auto; padding:8px 15px;">⬅ Geri Dön</button>
-                <h2 style="margin:0;">101 Okey Rehberi</h2>
-            </div>
-        </div>
-        
-        <div style="padding: 15px;">
-             <p>Kurallar burada yazıyor...</p>
-        </div>
-    `;
-};
-
-// Geri Dön butonuna tıkladığında bu fonksiyon çalışacak
-window.closeRules = function() {
-    // Hafızadaki ekrana göre doğru fonksiyonu çağır
-    if (lastScreenBeforeRules === 'lobby') {
-        renderLobby();
-    } else if (lastScreenBeforeRules === 'setup' || lastScreenBeforeRules === 'game') {
-        state.screen = lastScreenBeforeRules;
-        render();
-    } else {
-        renderLobby(); // Hata olursa varsayılan olarak lobiye at
-    }
-};
-
-
-function escapeHtml(s) {
-    if (s == null) return '';
-    return String(s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
-function detachLobbyList() {
-    if (lobbyListRef) {
-        lobbyListRef.off();
-        lobbyListRef = null;
-    }
-}
-
-function detachChat() {
-    if (roomChatRef) {
-        roomChatRef.off();
-        roomChatRef = null;
-    }
-}
-window.toggleSettingsMenu = function(e) {
-    if (e) e.stopPropagation();
-    const menu = $('#settings-menu');
-    if (menu) menu.classList.toggle('active');
-};
-
-// Ekranın herhangi bir yerine tıklandığında menüyü kapat
-document.addEventListener('click', () => {
-    const menu = $('#settings-menu');
-    if (menu) menu.classList.remove('active');
-});
-
-// Menüyü de dışa aktar
-window.toggleSettingsMenu = toggleSettingsMenu;
-
-function updateChatUI(snap) {
-    const box = $('#game-chat-messages');
-    if (!box) return;
-    const val = snap.val();
-    if (!val) {
-        box.innerHTML = '<div class="chat-empty">Henüz mesaj yok.</div>';
-        return;
-    }
-    const entries = Object.entries(val).sort((a, b) => a[0].localeCompare(b[0]));
-    box.innerHTML = entries
-        .map(([, m]) => {
-            const from = escapeHtml(m.from || '?');
-            const text = escapeHtml(m.text || '');
-            return `<div class="chat-msg"><span class="chat-author">${from}</span><span class="chat-text">${text}</span></div>`;
-        })
-        .join('');
-    box.scrollTop = box.scrollHeight;
-}
-
-function attachChat(roomId) {
-    detachChat();
-    if (!roomId) return;
-    roomChatRef = db.ref('lobiler/' + roomId + '/chat');
-    roomChatRef.orderByKey().limitToLast(20).on('value', updateChatUI);
-}
-
-let uiState = { showScoreboard: false, showCalc: false, showAdisyon: false, calcValue: "" };
-
-/** Deep-cloned snapshot for Undo (addPenalty / calculateRound). */
-let previousState = null;
-let undoToastTimer = null;
-
-function getInitialRound() {
-    return {
-        p0: { double: false, score: "" }, p1: { double: false, score: "" },
-        p2: { double: false, score: "" }, p3: { double: false, score: "" },
-        winner: "-1", winType: "normal"
-    };
-}
-
-function getInitialAdisyon() {
-    return {
-        items: JSON.parse(JSON.stringify(DEFAULT_ADISYON_ITEMS)),
-        customTotal: 0
-    };
-}
-
-function getDefaultState() {
-    return {
-        screen: 'setup', mode: 'single', startTime: null,
-        players: ["", "", "", ""], 
-        totals: [0, 0, 0, 0], history: [], archives: [], currentRound: getInitialRound(),
-        adisyon: getInitialAdisyon()
-    };
-}
-
-let state = getDefaultState();
-
-/* ============================================
-   VARLIK (PRESENCE) — GLOBAL & ODA
-   ============================================ */
-const globalPresenceRef = db.ref('onlineUsers');
-let globalConnRef = null;
-let currentRoomConnRef = null;
-window.roomActiveUsersList = []; // Odadaki aktif kullanıcı isimlerini tutmak için
-
-// Merkezileştirilmiş tek bağlantı dinleyicisi
-db.ref('.info/connected').on('value', snap => {
-    if (snap.val() === true) {
-        // Global bağlantıyı kur (varsa eskisini sil)
-        if (globalConnRef) globalConnRef.remove();
-        globalConnRef = globalPresenceRef.push();
-        globalConnRef.onDisconnect().remove();
-        globalConnRef.set({ name: currentUser, device: deviceType, time: Date.now() });
-
-        // Eğer kullanıcı bir odadaysa, bağlantı koptuğunda odaya da tekrar bağlan
-        if (currentRoomId && roomPresenceRef) {
-            if (currentRoomConnRef) currentRoomConnRef.remove();
-            currentRoomConnRef = roomPresenceRef.push();
-            currentRoomConnRef.onDisconnect().remove();
-            currentRoomConnRef.set({ name: currentUser, device: deviceType, time: Date.now() });
+    /* ============================================
+       SAFE ARITHMETIC PARSER (Replaces eval)
+       ============================================ */
+    function safeEvaluateCalc(expr) {
+        const cleaned = String(expr || '').replace(/\s+/g, '');
+        if (!cleaned || !/^[0-9+\-*/().]+$/.test(cleaned)) {
+            throw new Error('Geçersiz ifade');
         }
-    }
-});
+        const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/()]/g);
+        if (!tokens) throw new Error('Geçersiz ifade');
 
-globalPresenceRef.on('value', snap => {
-    const val = snap.val() || {};
-    activeUsersGlobal = Object.keys(val).length;
-    updateFooterCounts();
-});
+        let pos = 0;
+        function peek() { return tokens[pos]; }
+        function consume() { return tokens[pos++]; }
 
-// Belirli bir odanın varlık dinleyicisini başlatır
-function attachRoomPresence(roomId) {
-    if (roomPresenceRef) roomPresenceRef.off();
-    roomPresenceRef = db.ref('lobiler/' + roomId + '/onlineUsers');
-
-    // Eski oda bağlantısı varsa temizle (Ghost/Hayalet bağlantıları önler)
-    if (currentRoomConnRef) currentRoomConnRef.remove();
-
-    currentRoomConnRef = roomPresenceRef.push();
-    currentRoomConnRef.onDisconnect().remove();
-    currentRoomConnRef.set({ name: currentUser, device: deviceType, time: Date.now() });
-
-    roomPresenceRef.on('value', snap => {
-        const val = snap.val() || {};
-        activeUsersRoom = Object.keys(val).length;
-        window.roomActiveUsersList = Object.values(val).map(u => u.name); // İsimleri listeye aktar
-        updateFooterCounts();
-    });
-}
-
-// Oda varlık dinleyicisini kapatır
-function detachRoomPresence() {
-    if (currentRoomConnRef) {
-        currentRoomConnRef.remove();
-        currentRoomConnRef.onDisconnect().cancel();
-        currentRoomConnRef = null;
-    }
-    if (roomPresenceRef) {
-        roomPresenceRef.off();
-        roomPresenceRef = null;
-    }
-    activeUsersRoom = 0;
-    window.roomActiveUsersList = [];
-    updateFooterCounts();
-}
-
-// Footer'daki çevrimiçi sayısını, etiketini ve aktif kullanıcı isimlerini günceller
-function updateFooterCounts() {
-    const el = $('#active-users-count');
-    if (el) el.innerText = currentRoomId ? activeUsersRoom : activeUsersGlobal;
-    
-    const label = $('#active-users-label');
-    if (label) label.innerText = currentRoomId ? 'Bu Masada' : 'Çevrimiçi';
-
-    // Odadaki kullanıcıların isimlerini gösterme mantığı
-    let namesEl = $('#active-users-names');
-    if (currentRoomId && window.roomActiveUsersList && window.roomActiveUsersList.length > 0) {
-        // İsimlerde tekrarı önle
-        const uniqueNames = [...new Set(window.roomActiveUsersList)];
-        const namesStr = uniqueNames.join(', ');
-        
-        if (!namesEl) {
-            const pill = document.querySelector('.footer-pill--online');
-            if (pill) {
-                // Etiketin yanına, fazla uzun olursa üç nokta (...) ile kesecek bir stil ile ekliyoruz
-                pill.insertAdjacentHTML('beforeend', `<span id="active-users-names" style="margin-left:6px; font-weight:normal; font-size:11px; opacity:0.85; max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${namesStr}">(${namesStr})</span>`);
+        function parseExpr() {
+            let left = parseTerm();
+            while (peek() === '+' || peek() === '-') {
+                const op = consume();
+                const right = parseTerm();
+                left = op === '+' ? left + right : left - right;
             }
-        } else {
-            namesEl.innerText = `(${namesStr})`;
-            namesEl.title = namesStr; // Fare ile üzerine gelince tam listeyi göstersin
+            return left;
         }
-    } else {
-        if (namesEl) namesEl.remove(); // Lobiye dönüldüğünde isimleri kaldırır
+
+        function parseTerm() {
+            let left = parseFactor();
+            while (peek() === '*' || peek() === '/') {
+                const op = consume();
+                const right = parseFactor();
+                if (op === '/' && right === 0) throw new Error('Sıfıra bölünemez');
+                left = op === '*' ? left * right : left / right;
+            }
+            return left;
+        }
+
+        function parseFactor() {
+            if (peek() === '-') {
+                consume();
+                return -parseFactor();
+            }
+            if (peek() === '+') {
+                consume();
+                return parseFactor();
+            }
+            if (peek() === '(') {
+                consume();
+                const val = parseExpr();
+                if (consume() !== ')') throw new Error('Parantez hatası');
+                return val;
+            }
+            const tok = consume();
+            const num = Number(tok);
+            if (Number.isNaN(num)) throw new Error('Sayı hatası');
+            return num;
+        }
+
+        const result = parseExpr();
+        if (pos !== tokens.length || !Number.isFinite(result)) {
+            throw new Error('Geçersiz ifade');
+        }
+        return Math.round(result * 10000) / 10000;
     }
-}
 
-/* ============================================
-   LOBİ FONKSİYONLARI
-   ============================================ */
-// Yeni masa oluşturur; şifre opsiyoneldir, ilk oyuncu olarak mevcut kullanıcıyı ekler
-function createRoom() {
-    const nameInput = $('#new-room-name');
-    const passInput = $('#new-room-pass');
-    const name = nameInput ? nameInput.value.trim() : '';
-    const password = passInput ? passInput.value.trim() : '';
-
-    if (!name) {
-        showToast('Masa ismi girmelisiniz!', 'error');
-        return;
-    }
-
-    const roomId = generateId();
-const initialState = getDefaultState();
-        initialState.players[0] = currentUser;
-        initialState.roomName = name;
-
-    const roomData = {
-        meta: {
-            name: name,
-            password: password || null,
-            createdAt: Date.now(),
-            createdBy: currentUser
+    /* ============================================
+       AUDIO & THEME
+       ============================================ */
+    const audioManager = {
+        urls: {
+            join_room: 'https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3',
+            add_penalty: 'https://assets.mixkit.co/active_storage/sfx/2997/2997-preview.mp3',
+            round_end: 'https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3',
+            game_over: 'https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3',
+            success: 'https://cdn.freesound.org/previews/256/256113_3263906-lq.mp3',
+            error: 'https://cdn.freesound.org/previews/362/362204_6750864-lq.mp3',
+            warning: 'https://cdn.freesound.org/previews/414/414209_5121236-lq.mp3',
+            info: 'https://cdn.freesound.org/previews/399/399934_1409058-lq.mp3'
         },
-        state: initialState
+        play(key) {
+            if (isAudioMuted()) return;
+            const url = this.urls[key];
+            if (!url) return;
+            try {
+                const a = new Audio(url);
+                a.volume = (key === 'success' || key === 'error' || key === 'warning' || key === 'info') ? 0.35 : 0.6;
+                a.play().catch(() => {});
+            } catch (_) {}
+        }
     };
 
-    db.ref('lobiler/' + roomId).set(roomData)
-        .then(() => {
-            showToast('Masa kuruldu! Odaya yönlendiriliyorsunuz...', 'success');
-            enterRoom(roomId);
-        })
-        .catch(err => {
-            showToast('Masa kurulamadı: ' + err.message, 'error');
-        });
-}
+    function applySavedTheme() {
+        const isLight = localStorage.getItem(THEME_STORAGE_KEY) === 'light';
+        document.body.classList.toggle('light-theme', isLight);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', isLight ? '#f4f6f4' : '#0b1117');
+    }
 
-// Firebase'deki oda state'ini dinlemeye başlar; timer ve presence bağlar
-function enterRoom(roomId) {
-    detachLobbyList();
-    currentRoomId = roomId;
-    roomRef = db.ref('lobiler/' + roomId + '/state');
-    attachRoomPresence(roomId);
-    audioManager.play('join_room');
+    function getThemeIcon() {
+        return document.body.classList.contains('light-theme') ? '🌙' : '☀️';
+    }
 
-    roomRef.on('value', (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-            state = data;
-            if (!state.adisyon) state.adisyon = getInitialAdisyon();
+    function isAudioMuted() {
+        return localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+    }
+
+    function getMuteIcon() {
+        return isAudioMuted() ? '🔇' : '🔊';
+    }
+
+    /* ============================================
+       TOAST & UNDO
+       ============================================ */
+    let previousState = null;
+    let undoToastTimer = null;
+
+    function showToast(message, type) {
+        const t = type || 'info';
+        const container = $('#toast-container');
+        if (!container) return;
+        audioManager.play(t);
+        const toast = document.createElement('div');
+        toast.className = `toast ${t}`;
+        toast.innerHTML = `<span>${TOAST_ICONS[t] || 'ℹ️'}</span><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showUndoToast(message, type) {
+        const t = type || 'warning';
+        const container = $('#toast-container');
+        if (!container) return;
+        if (undoToastTimer) clearTimeout(undoToastTimer);
+        container.querySelectorAll('.toast-undo').forEach(el => el.remove());
+
+        const toast = document.createElement('div');
+        toast.className = `toast toast-undo ${t}`;
+        toast.innerHTML = `
+            <span>${TOAST_ICONS[t] || 'ℹ️'}</span>
+            <span>${escapeHtml(message)}</span>
+            <button type="button" class="btn-undo-toast" onclick="performUndo()">Geri Al</button>
+        `;
+        container.appendChild(toast);
+        undoToastTimer = setTimeout(() => {
+            toast.remove();
+            undoToastTimer = null;
+        }, 6000);
+    }
+
+    function performUndo() {
+        if (!previousState || !roomRef) return;
+        if (undoToastTimer) {
+            clearTimeout(undoToastTimer);
+            undoToastTimer = null;
         }
-        isDataLoaded = true;
-        render();
+        document.querySelectorAll('.toast-undo').forEach(el => el.remove());
+        state = Okey101API.normalizeRoomState(deepClone(previousState));
+        previousState = null;
+        saveState();
+        renderCurrentView();
+        showToast('Son işlem geri alındı.', 'info');
+    }
 
-        if (state.screen === 'game' && state.startTime && !timerInterval) {
-            timerInterval = setInterval(updateLiveTimer, 1000);
-        } else if (state.screen === 'setup' && timerInterval) {
+    /* ============================================
+       APPLICATION STATE
+       ============================================ */
+    let appConfig = {
+        monetization: Okey101API.DEFAULT_MONETIZATION_CONFIG,
+        site: Okey101API.DEFAULT_SITE_CONFIG,
+        mobile: Okey101API.DEFAULT_MOBILE_CONFIG
+    };
+
+    let currentUser = getUserName();
+    let currentRoomId = null;
+    let localView = null; // null | 'rules' | 'privacy' | 'terms' | 'about'
+    let roomRef = null;
+    let roomPresenceRef = null;
+    let roomChatRef = null;
+    let lobbyListRef = null;
+    let isDataLoaded = false;
+    let timerInterval = null;
+    let activeUsersGlobal = 0;
+    let activeUsersRoom = 0;
+    let roomActiveUsersList = [];
+
+    let cachedRooms = [];
+    let lobbySearchQuery = '';
+    let lobbyFilter = 'all'; // 'all' | 'open' | 'locked' | 'playing'
+    let createRoomMode = 'single';
+
+    let editTargetIndex = null;
+    let pendingJoinRoomId = null;
+    let pendingDeleteRoomId = null;
+    let pendingAdisyonItemId = null;
+    let pendingPenaltyPlayerIdx = null;
+    let playerSaveTimer = null;
+
+    let uiState = {
+        showScoreboard: false,
+        showCalc: false,
+        showAdisyon: false,
+        calcValue: ''
+    };
+
+    let state = Okey101API.getDefaultRoomState();
+
+    /* ============================================
+       PRESENCE (GLOBAL & ROOM)
+       ============================================ */
+    const globalPresenceRef = db.ref('onlineUsers');
+    let globalConnRef = null;
+    let currentRoomConnRef = null;
+
+    db.ref('.info/connected').on('value', (snap) => {
+        if (snap.val() === true) {
+            if (globalConnRef) globalConnRef.remove();
+            globalConnRef = globalPresenceRef.push();
+            globalConnRef.onDisconnect().remove();
+            globalConnRef.set({
+                name: currentUser,
+                device: MobileBridge.deviceLabel,
+                platform: MobileBridge.platform,
+                time: Date.now()
+            });
+
+            if (currentRoomId && roomPresenceRef) {
+                if (currentRoomConnRef) currentRoomConnRef.remove();
+                currentRoomConnRef = roomPresenceRef.push();
+                currentRoomConnRef.onDisconnect().remove();
+                currentRoomConnRef.set({
+                    name: currentUser,
+                    device: MobileBridge.deviceLabel,
+                    time: Date.now()
+                });
+            }
+        }
+    });
+
+    globalPresenceRef.on('value', (snap) => {
+        const val = snap.val() || {};
+        activeUsersGlobal = Object.keys(val).length;
+        updateOnlineCounters();
+    });
+
+    function attachRoomPresence(roomId) {
+        detachRoomPresence();
+        roomPresenceRef = db.ref('lobiler/' + roomId + '/onlineUsers');
+        currentRoomConnRef = roomPresenceRef.push();
+        currentRoomConnRef.onDisconnect().remove();
+        currentRoomConnRef.set({
+            name: currentUser,
+            device: MobileBridge.deviceLabel,
+            time: Date.now()
+        });
+
+        roomPresenceRef.on('value', (snap) => {
+            const val = snap.val() || {};
+            activeUsersRoom = Object.keys(val).length;
+            roomActiveUsersList = Object.values(val).map(u => u && u.name ? u.name : 'Misafir');
+            updateOnlineCounters();
+        });
+    }
+
+    function detachRoomPresence() {
+        if (currentRoomConnRef) {
+            currentRoomConnRef.onDisconnect().cancel();
+            currentRoomConnRef.remove().catch(() => {});
+            currentRoomConnRef = null;
+        }
+        if (roomPresenceRef) {
+            roomPresenceRef.off();
+            roomPresenceRef = null;
+        }
+        activeUsersRoom = 0;
+        roomActiveUsersList = [];
+        updateOnlineCounters();
+    }
+
+    function updateOnlineCounters() {
+        const countEl = $('#active-users-count');
+        if (countEl) {
+            countEl.textContent = currentRoomId ? String(activeUsersRoom) : String(activeUsersGlobal);
+        }
+        const namesEl = $('#active-users-names');
+        if (namesEl) {
+            const unique = [...new Set(roomActiveUsersList)];
+            namesEl.textContent = unique.length ? `(${unique.join(', ')})` : '';
+        }
+    }
+
+    /* ============================================
+       CHAT LISTENER
+       ============================================ */
+    function detachChat() {
+        if (roomChatRef) {
+            roomChatRef.off();
+            roomChatRef = null;
+        }
+    }
+
+    function attachChat(roomId) {
+        if (!roomId) return;
+        const targetPath = 'lobiler/' + roomId + '/chat';
+        if (roomChatRef && roomChatRef.toString().endsWith(targetPath)) {
+            // Re-render current messages if container was freshly created
+            roomChatRef.orderByKey().limitToLast(25).once('value', updateChatUI);
+            return;
+        }
+        detachChat();
+        roomChatRef = db.ref(targetPath);
+        roomChatRef.orderByKey().limitToLast(25).on('value', updateChatUI);
+    }
+
+    function updateChatUI(snap) {
+        const box = $('#game-chat-messages');
+        if (!box) return;
+        const val = snap.val();
+        if (!val) {
+            box.innerHTML = '<div class="chat-empty">Henüz mesaj yok. Masaya selam verin!</div>';
+            return;
+        }
+        const entries = Object.entries(val).sort((a, b) => a[0].localeCompare(b[0]));
+        box.innerHTML = entries.map(([, m]) => `
+            <div class="chat-msg">
+                <span class="chat-author">${escapeHtml(m.from || '?')}:</span>
+                <span>${escapeHtml(m.text || '')}</span>
+            </div>
+        `).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    let lastChatSentAt = 0;
+    let lastRoomCreatedAt = 0;
+
+    function sendChatMessage() {
+        if (!currentRoomId) return;
+        const now = Date.now();
+        if (now - lastChatSentAt < 1500) {
+            showToast('Çok hızlı mesaj gönderiyorsunuz, lütfen bekleyin.', 'warning');
+            return;
+        }
+        const input = $('#game-chat-input');
+        const text = input ? input.value.trim() : '';
+        if (!text) return;
+        lastChatSentAt = now;
+        db.ref('lobiler/' + currentRoomId + '/chat').push({
+            from: currentUser,
+            text: text.slice(0, 500),
+            ts: now
+        }).then(() => {
+            if (input) input.value = '';
+        }).catch((err) => showToast('Mesaj gönderilemedi: ' + err.message, 'error'));
+    }
+
+    /* ============================================
+       ROOM LIFECYCLE
+       ============================================ */
+    function detachLobbyList() {
+        if (lobbyListRef) {
+            lobbyListRef.off();
+            lobbyListRef = null;
+        }
+    }
+
+    function saveState() {
+        if (isDataLoaded && roomRef) {
+            roomRef.set(state).catch(() => {});
+        }
+    }
+
+    function getPlayerName(idx) {
+        const n = state.players && state.players[idx];
+        return n && n.trim() ? n.trim() : `Oyuncu ${idx + 1}`;
+    }
+
+    function getTeamName(teamIdx) {
+        let p1 = getPlayerName(teamIdx === 0 ? 0 : 2).split(' ')[0];
+        let p2 = getPlayerName(teamIdx === 0 ? 1 : 3).split(' ')[0];
+        if (p1 === 'Oyuncu') p1 += (teamIdx === 0 ? '1' : '3');
+        if (p2 === 'Oyuncu') p2 += (teamIdx === 0 ? '2' : '4');
+        return `${p1} & ${p2}`;
+    }
+
+    function getArchiveTeamName(archObj, teamIdx) {
+        const players = archObj.players || [];
+        const p1 = (players[teamIdx === 0 ? 0 : 2] || `Oyuncu ${teamIdx === 0 ? 1 : 3}`).split(' ')[0];
+        const p2 = (players[teamIdx === 0 ? 1 : 3] || `Oyuncu ${teamIdx === 0 ? 2 : 4}`).split(' ')[0];
+        return `${p1} & ${p2}`;
+    }
+
+    async function createRoom() {
+        const now = Date.now();
+        if (now - lastRoomCreatedAt < 10000) {
+            showToast('Yeni masa kurmak için birkaç saniye bekleyin.', 'warning');
+            return;
+        }
+
+        const nameInput = $('#new-room-name');
+        const passInput = $('#new-room-pass');
+        const name = nameInput ? nameInput.value.trim() : '';
+        const password = passInput ? passInput.value.trim() : '';
+
+        if (!name) {
+            showToast('Lütfen bir masa ismi girin.', 'error');
+            if (nameInput) nameInput.focus();
+            return;
+        }
+
+        try {
+            lastRoomCreatedAt = now;
+            const { roomId } = await Okey101API.createRoom({
+                name: name.slice(0, 40),
+                password: password || null,
+                mode: createRoomMode,
+                createdBy: currentUser
+            });
+            MobileBridge.haptic('light');
+            showToast('Masa kuruldu! Odaya geçiliyor...', 'success');
+            enterRoom(roomId);
+        } catch (err) {
+            lastRoomCreatedAt = 0;
+            showToast('Masa kurulamadı: ' + err.message, 'error');
+        }
+    }
+
+    async function joinByRoomCode() {
+        const input = $('#join-code-input');
+        const code = input ? input.value.trim() : '';
+        if (!code) {
+            showToast('6 haneli masa kodunu girin.', 'error');
+            if (input) input.focus();
+            return;
+        }
+
+        try {
+            const found = await Okey101API.resolveRoomByCodeOrId(code);
+            if (!found) {
+                showToast('Bu koda ait aktif masa bulunamadı.', 'error');
+                return;
+            }
+            const meta = found.data && found.data.meta;
+            const hasPass = !!(meta && (meta.hasPassword || meta.password));
+            joinRoom(found.roomId, hasPass);
+        } catch (err) {
+            showToast('Masa aranırken hata oluştu.', 'error');
+        }
+    }
+
+    function enterRoom(roomId) {
+        detachLobbyList();
+        localView = null;
+        currentRoomId = roomId;
+        roomRef = db.ref('lobiler/' + roomId + '/state');
+        attachRoomPresence(roomId);
+        audioManager.play('join_room');
+        document.body.dataset.inGame = '1';
+        MobileBridge.requestWakeLock();
+
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', roomId);
+            window.history.replaceState({}, '', url.toString());
+        } catch (_) {}
+
+        roomRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (!data) {
+                showToast('Bu masa kapatılmış veya silinmiş.', 'warning');
+                cleanupRoomAndReturnLobby();
+                return;
+            }
+            const prevScreen = state.screen;
+            state = Okey101API.normalizeRoomState(data);
+            isDataLoaded = true;
+
+            // Keep timer synced
+            if (state.screen === 'game' && state.startTime && !timerInterval) {
+                timerInterval = setInterval(updateLiveTimer, 1000);
+            } else if (state.screen !== 'game' && timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            // Focus-safe update: if already on game screen and user is typing in score or chat input,
+            // do not blow away their active input element.
+            if (!localView) {
+                if (prevScreen === 'game' && state.screen === 'game' && $('#game-view-root')) {
+                    patchGameViewInPlace();
+                } else {
+                    renderCurrentView();
+                }
+            }
+        });
+    }
+
+    function cleanupRoomAndReturnLobby() {
+        if (roomRef) {
+            roomRef.off();
+            roomRef = null;
+        }
+        detachRoomPresence();
+        detachChat();
+        currentRoomId = null;
+        isDataLoaded = false;
+        document.body.dataset.inGame = '0';
+        MobileBridge.releaseWakeLock();
+
+        if (timerInterval) {
             clearInterval(timerInterval);
             timerInterval = null;
         }
-    });
-}
+        state = Okey101API.getDefaultRoomState();
+        uiState = { showScoreboard: false, showCalc: false, showAdisyon: false, calcValue: '' };
+        pendingJoinRoomId = null;
 
-// Tüm dinleyicileri kapatır, state'i sıfırlar ve lobiye geri döner
-function leaveRoom() {
-    if (!confirm('Masadan ayrılacaksınız. Emin misiniz?')) return;
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('room');
+            window.history.replaceState({}, '', url.toString());
+        } catch (_) {}
 
-    if (roomRef) {
-        roomRef.off();
-        roomRef = null;
+        renderCurrentView();
     }
-    detachRoomPresence();
-    detachChat();
-    currentRoomId = null;
-    isDataLoaded = false;
-    if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-    }
-    state = getDefaultState();
-    uiState = { showScoreboard: false, showCalc: false, showAdisyon: false, calcValue: "" };
-    prevTotals = [0, 0, 0, 0];
-    pendingJoinRoomId = null;
-    renderLobby();
-    showToast('Lobiye döndünüz.', 'info');
-}
 
-function joinRoom(roomId, requiresPassword) {
-    if (requiresPassword) {
-        pendingJoinRoomId = roomId;
-        $('#password-modal').classList.add('active');
-        $('#password-modal-input').value = '';
-        $('#password-modal-input').focus();
-    } else {
-        enterRoom(roomId);
+    function leaveRoom() {
+        if (!confirm('Masadan ayrılmak istediğinize emin misiniz?')) return;
+        cleanupRoomAndReturnLobby();
+        showToast('Lobiye döndünüz.', 'info');
     }
-}
 
-function confirmJoinWithPassword() {
-    const pass = $('#password-modal-input').value.trim();
-    if (!pass) {
-        showToast('Şifre giriniz!', 'error');
-        return;
-    }
-    db.ref('lobiler/' + pendingJoinRoomId + '/meta/password').once('value')
-        .then(snap => {
-            const stored = snap.val();
-            const roomId = pendingJoinRoomId;
-            if (String(stored) === String(pass)) {
-                closePasswordModal();
-                if (roomId) enterRoom(roomId);
-            } else {
-                showToast('Yanlış şifre!', 'error');
+    function joinRoom(roomId, requiresPassword) {
+        if (requiresPassword) {
+            pendingJoinRoomId = roomId;
+            $('#password-modal').classList.add('active');
+            const inp = $('#password-modal-input');
+            if (inp) {
+                inp.value = '';
+                inp.focus();
             }
-        });
-}
-
-function closePasswordModal() {
-    $('#password-modal').classList.remove('active');
-    pendingJoinRoomId = null;
-}
-
-function deleteRoom(roomId) {
-    db.ref('lobiler/' + roomId + '/meta').once('value').then(snap => {
-        const meta = snap.val();
-        if (meta && meta.password) {
-            pendingDeleteRoomId = roomId;
-            $('#delete-modal').classList.add('active');
-            $('#delete-modal-input').value = '';
-            $('#delete-modal-input').focus();
         } else {
-            if (!confirm('Bu masayı silmek istediğinize emin misiniz?')) return;
-            performDelete(roomId);
+            enterRoom(roomId);
         }
-    });
-}
-
-function confirmDeleteWithPassword() {
-    const pass = $('#delete-modal-input').value.trim();
-    if (!pass) {
-        showToast('Şifre giriniz!', 'error');
-        return;
     }
-    db.ref('lobiler/' + pendingDeleteRoomId + '/meta/password').once('value')
-        .then(snap => {
-            const stored = snap.val();
-            const roomId = pendingDeleteRoomId;
-            if (String(stored) === String(pass)) {
-                closeDeleteModal();
-                if (roomId) performDelete(roomId);
+
+    async function confirmJoinWithPassword() {
+        const inp = $('#password-modal-input');
+        const pass = inp ? inp.value.trim() : '';
+        if (!pass) {
+            showToast('Şifre giriniz.', 'error');
+            return;
+        }
+        const rid = pendingJoinRoomId;
+        const ok = await Okey101API.verifyRoomPassword(rid, pass);
+        if (ok) {
+            closePasswordModal();
+            if (rid) enterRoom(rid);
+        } else {
+            showToast('Yanlış şifre!', 'error');
+        }
+    }
+
+    function closePasswordModal() {
+        $('#password-modal').classList.remove('active');
+        pendingJoinRoomId = null;
+    }
+
+    function deleteRoom(roomId) {
+        db.ref('lobiler/' + roomId + '/meta').once('value').then((snap) => {
+            const meta = snap.val();
+            if (meta && (meta.hasPassword || meta.password)) {
+                pendingDeleteRoomId = roomId;
+                $('#delete-modal').classList.add('active');
+                const inp = $('#delete-modal-input');
+                if (inp) {
+                    inp.value = '';
+                    inp.focus();
+                }
             } else {
-                showToast('Yanlış şifre!', 'error');
+                if (!confirm('Bu masayı silmek istediğinize emin misiniz?')) return;
+                performDelete(roomId);
             }
         });
-}
-
-function closeDeleteModal() {
-    $('#delete-modal').classList.remove('active');
-    pendingDeleteRoomId = null;
-}
-
-function performDelete(roomId) {
-    db.ref('lobiler/' + roomId).remove()
-        .then(() => showToast('Masa silindi.', 'success'))
-        .catch(err => showToast('Silinemedi: ' + err.message, 'error'));
-}
-
-/* ============================================
-   DURUM KAYDETME & YARDIMCILAR
-   ============================================ */
-// Mevcut state'i Firebase'e yazar; veri yüklenmeden önce yazmayı engeller
-function saveState() { 
-    if (isDataLoaded && roomRef) roomRef.set(state); 
-}
-
-// Oyuncu adını döndürür; boşsa "Oyuncu N" varsayılanını kullanır
-function getPlayerName(idx) { 
-    return state.players[idx] && state.players[idx].trim() !== "" ? state.players[idx] : `Oyuncu ${idx+1}`; 
-}
-
-// Eşli modda takım adını "İsim1 & İsim2" formatında üretir
-function getTeamName(teamIdx) {
-    let p1 = getPlayerName(teamIdx === 0 ? 0 : 2).split(' ')[0];
-    let p2 = getPlayerName(teamIdx === 0 ? 1 : 3).split(' ')[0];
-    if(p1 === "Oyuncu") p1 += (teamIdx === 0 ? "1" : "3");
-    if(p2 === "Oyuncu") p2 += (teamIdx === 0 ? "2" : "4");
-    return `${p1} & ${p2}`;
-}
-
-function getArchiveTeamName(archObj, teamIdx) {
-    let p1 = (archObj.players[teamIdx === 0 ? 0 : 2] || `Oyuncu ${teamIdx === 0 ? 1 : 3}`).split(' ')[0];
-    let p2 = (archObj.players[teamIdx === 0 ? 1 : 3] || `Oyuncu ${teamIdx === 0 ? 2 : 4}`).split(' ')[0];
-    return `${p1} & ${p2}`;
-}
-
-/* ============================================
-   SCORE INPUT HANDLERS
-   ============================================ */
-window.toggleState = function(idx, field) { 
-    state.currentRound[`p${idx}`][field] = !state.currentRound[`p${idx}`][field]; 
-    saveState(); 
-};
-
-window.setMode = function(mode) { state.mode = mode; saveState(); }
-window.setWinner = function(val) { 
-    state.currentRound.winner = val; 
-    if (val === "-1") { calculateRound(); return; } 
-    saveState(); 
-};
-window.setWinType = function(val) { 
-    if (state.currentRound.winner === "-1") return; 
-    state.currentRound.winType = val; 
-    calculateRound(); 
-};
-
-/* ============================================
-   DRAWERS
-   ============================================ */
-window.toggleScoreboard = function() {
-    uiState.showScoreboard = !uiState.showScoreboard;
-    if(uiState.showScoreboard) { uiState.showCalc = false; uiState.showAdisyon = false; }
-    updateDrawers();
-};
-window.toggleCalc = function() {
-    uiState.showCalc = !uiState.showCalc;
-    if(uiState.showCalc) { uiState.showScoreboard = false; uiState.showAdisyon = false; }
-    updateDrawers();
-};
-window.toggleAdisyon = function() {
-    uiState.showAdisyon = !uiState.showAdisyon;
-    if(uiState.showAdisyon) { uiState.showScoreboard = false; uiState.showCalc = false; }
-    updateDrawers();
-};
-
-function updateDrawers() {
-    const scoreD = $('#score-drawer');
-    const calcD = $('#calc-drawer');
-    const adisD = $('#adisyon-drawer');
-    if(scoreD) scoreD.classList.toggle('open', uiState.showScoreboard);
-    if(calcD) calcD.classList.toggle('open', uiState.showCalc);
-    if(adisD) adisD.classList.toggle('open', uiState.showAdisyon);
-}
-
-/* ============================================
-   CALCULATOR
-   ============================================ */
-window.calcPress = function(val) { 
-    uiState.calcValue += val; 
-    const disp = $('#calc-display');
-    if(disp) disp.value = uiState.calcValue; 
-};
-window.calcClear = function() { 
-    uiState.calcValue = ""; 
-    const disp = $('#calc-display');
-    if(disp) disp.value = uiState.calcValue; 
-};
-window.calcEval = function() { 
-    try { 
-        uiState.calcValue = eval(uiState.calcValue).toString(); 
-        const disp = $('#calc-display');
-        if(disp) disp.value = uiState.calcValue; 
-    } catch(e) { 
-        const disp = $('#calc-display');
-        if(disp) disp.value = "Hata"; 
-        uiState.calcValue = ""; 
-    } 
-};
-
-/* ============================================
-   TIMER
-   ============================================ */
-function updateLiveTimer() {
-    if(!state.startTime) return;
-    const timerEl = $('#live-timer');
-    if(timerEl) {
-        timerEl.innerText = formatDuration(Date.now() - state.startTime);
     }
-}
 
-/* ============================================
-   EL HESAPLAMA
-   ============================================ */
-/**
- * Mevcut eli hesaplar:
- * 1. Kazanan ve bitiş türüne göre çarpanları belirler
- * 2. Her oyuncunun ceza puanını (boş kalan = 202) çarpanlarla çarpar
- * 3. Sonuçları toplamları (totals) günceller ve geçmişe ekler
- * 4. State'i kaydedip undo toast'ı gösterir
- */
-window.calculateRound = function() {
-    previousState = deepCloneState(state); // undo için anlık kopya
-
-    let winnerIdx = parseInt(state.currentRound.winner);
-    let winType = state.currentRound.winType;
-    let roundScores = [0, 0, 0, 0];
-    // Kazanan "çift" seçtiyse rakip puanları 2x olur
-    let winnerWentDouble = winnerIdx >= 0 ? state.currentRound[`p${winnerIdx}`].double : false;
-
-    // Eşli modda takım ortağını belirler (0↔1, 2↔3)
-    let partnerIdx = -1;
-    if (winnerIdx === 0) partnerIdx = 1; else if (winnerIdx === 1) partnerIdx = 0;
-    else if (winnerIdx === 2) partnerIdx = 3; else if (winnerIdx === 3) partnerIdx = 2;
-
-    for (let i = 0; i < 4; i++) {
-        let p = state.currentRound[`p${i}`];
-        if (i === winnerIdx) {
-            roundScores[i] = WIN_SCORES[winType] || WIN_SCORES.normal;
-            continue;
+    async function confirmDeleteWithPassword() {
+        const inp = $('#delete-modal-input');
+        const pass = inp ? inp.value.trim() : '';
+        if (!pass) {
+            showToast('Şifre giriniz.', 'error');
+            return;
         }
-        if (state.mode === 'team' && i === partnerIdx) { roundScores[i] = 0; continue; }
-
-        let basePenalty = (p.score === "") ? SCORE_EMPTY_PENALTY : (parseInt(p.score) || 0);
-        let mult = 1;
-
-        if (p.double) mult *= 2; 
-        if (winnerWentDouble) mult *= 2; 
-        mult *= (MULTIPLIERS[winType] || 1);
-
-        roundScores[i] = basePenalty * mult;
+        const rid = pendingDeleteRoomId;
+        const ok = await Okey101API.verifyRoomPassword(rid, pass);
+        if (ok) {
+            closeDeleteModal();
+            if (rid) performDelete(rid);
+        } else {
+            showToast('Yanlış şifre!', 'error');
+        }
     }
 
-    for (let i = 0; i < 4; i++) state.totals[i] += roundScores[i];
-
-    let pColor = state.mode === 'team' && winnerIdx >= 0 ? ((winnerIdx===0 || winnerIdx===1)?'text-team-a':'text-team-b') : '';
-    let detailText = winnerIdx === -1 ? "Kimse Bitemedi" : `<span class="${pColor}">${getPlayerName(winnerIdx)}</span> (${TYPE_LABELS[winType]})`;
-
-    if (!state.history) state.history = [];
-    const entryId = generateId();
-    state.history.push({ 
-        type: 'round', 
-        id: entryId,
-        roundNum: state.history.filter(h => h.type === 'round').length + 1, 
-        scores: roundScores, 
-        details: detailText, 
-        winnerIdx: winnerIdx 
-    });
-    newHistoryIds.add(entryId);
-    setTimeout(() => newHistoryIds.delete(entryId), 1200);
-
-    state.currentRound = getInitialRound();
-    saveState();
-    audioManager.play('round_end');
-    showUndoToast('El hesaplandı!', 'success');
-};
-
-// Belirtilen oyuncuya ceza puanı ekler, geçmişe kaydeder ve undo imkânı sunar
-window.addPenalty = function(idx, amt, reason) {
-    previousState = deepCloneState(state);
-
-    state.totals[idx] += amt;
-    if (!state.history) state.history = [];
-    const entryId = generateId();
-    state.history.push({ 
-        type: 'penalty', 
-        id: entryId,
-        playerIdx: idx, 
-        amount: amt, 
-        reason: reason 
-    });
-    newHistoryIds.add(entryId);
-    setTimeout(() => newHistoryIds.delete(entryId), 1200);
-    saveState();
-    audioManager.play('add_penalty');
-    showUndoToast(`${getPlayerName(idx)}: +${amt} ceza eklendi`, 'warning');
-};
-
-let pendingPenaltyPlayerIdx = null;
-
-window.askCustomPenalty = function(idx) {
-    pendingPenaltyPlayerIdx = idx;
-    const desc = $('#custom-penalty-desc');
-    const input = $('#custom-penalty-input');
-    if (desc) desc.textContent = `${getPlayerName(idx)} için özel ceza puanı girin:`;
-    if (input) input.value = '';
-    $('#custom-penalty-modal').classList.add('active');
-    if (input) input.focus();
-};
-
-window.closeCustomPenaltyModal = function() {
-    $('#custom-penalty-modal').classList.remove('active');
-    pendingPenaltyPlayerIdx = null;
-};
-
-window.confirmCustomPenalty = function() {
-    if (pendingPenaltyPlayerIdx === null) return;
-    const input = $('#custom-penalty-input');
-    const amt = input ? String(input.value).trim() : '';
-    if (amt !== '' && !isNaN(amt)) {
-        addPenalty(pendingPenaltyPlayerIdx, parseInt(amt, 10), 'Ceza');
+    function closeDeleteModal() {
+        $('#delete-modal').classList.remove('active');
+        pendingDeleteRoomId = null;
     }
-    closeCustomPenaltyModal();
-};
 
+    function performDelete(roomId) {
+        Okey101API.deleteRoom(roomId)
+            .then(() => showToast('Masa silindi.', 'success'))
+            .catch(err => showToast('Silinemedi: ' + err.message, 'error'));
+    }
 
-/* ============================================
-   SCORE EDIT / DELETE
-   ============================================ */
-window.editHistoryEntry = function(index) {
-    const h = state.history[index];
-    if (!h) return;
+    /* ============================================
+       GAME LOGIC: ROUND, PENALTIES, EDIT, ARCHIVE
+       ============================================ */
+    function togglePlayerDouble(idx) {
+        state.currentRound[`p${idx}`].double = !state.currentRound[`p${idx}`].double;
+        MobileBridge.haptic('light');
+        saveState();
+        patchGameViewInPlace();
+    }
 
-    editTargetIndex = index;
-    editTargetType = h.type;
+    function setMode(mode) {
+        state.mode = mode === 'team' ? 'team' : 'single';
+        if (currentRoomId) {
+            db.ref('lobiler/' + currentRoomId + '/meta/mode').set(state.mode).catch(() => {});
+        }
+        saveState();
+        renderCurrentView();
+    }
 
-    const modal = $('#edit-modal');
-    const desc = $('#edit-modal-desc');
-    const roundWrap = $('#edit-modal-round-wrap');
-    const penaltyWrap = $('#edit-modal-penalty-wrap');
+    function updateSetupPlayer(idx, val) {
+        state.players[idx] = val;
+        if (playerSaveTimer) clearTimeout(playerSaveTimer);
+        playerSaveTimer = setTimeout(() => saveState(), 350);
+    }
 
-    if (h.type === 'round') {
-        desc.textContent = `El #${h.roundNum} — bu elde her oyuncuya yazılan puanları güncelleyin.`;
-        if (penaltyWrap) penaltyWrap.hidden = true;
-        if (roundWrap) {
+    function startMatch() {
+        if (playerSaveTimer) {
+            clearTimeout(playerSaveTimer);
+            playerSaveTimer = null;
+        }
+        state.screen = 'game';
+        state.startTime = Date.now();
+        MobileBridge.haptic('heavy');
+        saveState();
+        renderCurrentView();
+    }
+
+    function setWinner(val) {
+        state.currentRound.winner = String(val);
+        MobileBridge.haptic('light');
+        saveState();
+        patchGameViewInPlace();
+    }
+
+    function setWinType(val) {
+        if (state.currentRound.winner === '-1') return;
+        state.currentRound.winType = val;
+        calculateRound();
+    }
+
+    function calculateRound() {
+        previousState = deepClone(state);
+
+        const winnerIdx = parseInt(state.currentRound.winner, 10);
+        const winType = state.currentRound.winType || 'normal';
+        const roundScores = [0, 0, 0, 0];
+        const winnerWentDouble = winnerIdx >= 0 ? !!state.currentRound[`p${winnerIdx}`].double : false;
+
+        let partnerIdx = -1;
+        if (winnerIdx === 0) partnerIdx = 1;
+        else if (winnerIdx === 1) partnerIdx = 0;
+        else if (winnerIdx === 2) partnerIdx = 3;
+        else if (winnerIdx === 3) partnerIdx = 2;
+
+        for (let i = 0; i < 4; i++) {
+            const p = state.currentRound[`p${i}`];
+            if (i === winnerIdx) {
+                roundScores[i] = WIN_SCORES[winType] || WIN_SCORES.normal;
+                continue;
+            }
+            if (state.mode === 'team' && i === partnerIdx) {
+                roundScores[i] = 0;
+                continue;
+            }
+            const rawScore = String(p.score || '').trim();
+            const basePenalty = rawScore === '' ? SCORE_EMPTY_PENALTY : (parseInt(rawScore, 10) || 0);
+            let mult = 1;
+            if (p.double) mult *= 2;
+            if (winnerWentDouble) mult *= 2;
+            mult *= (MULTIPLIERS[winType] || 1);
+            roundScores[i] = basePenalty * mult;
+        }
+
+        for (let i = 0; i < 4; i++) {
+            state.totals[i] = (Number(state.totals[i]) || 0) + roundScores[i];
+        }
+
+        const detailText = winnerIdx === -1
+            ? 'Kimse Bitemedi'
+            : `${getPlayerName(winnerIdx)} (${TYPE_LABELS[winType] || 'Normal'})`;
+
+        if (!Array.isArray(state.history)) state.history = [];
+        const roundCount = state.history.filter(h => h.type === 'round').length + 1;
+
+        state.history.push({
+            type: 'round',
+            id: Okey101API.generateId(),
+            roundNum: roundCount,
+            scores: roundScores,
+            details: detailText,
+            winnerIdx: winnerIdx
+        });
+
+        state.currentRound = Okey101API.getInitialRound();
+        saveState();
+        patchGameViewInPlace();
+        MobileBridge.haptic('heavy');
+        audioManager.play('round_end');
+        showUndoToast(`El #${roundCount} hesaplandı!`, 'success');
+        AdManager.onRoundCompleted();
+    }
+
+    function addPenalty(idx, amt, reason) {
+        previousState = deepClone(state);
+        state.totals[idx] = (Number(state.totals[idx]) || 0) + amt;
+        if (!Array.isArray(state.history)) state.history = [];
+        state.history.push({
+            type: 'penalty',
+            id: Okey101API.generateId(),
+            playerIdx: idx,
+            amount: amt,
+            reason: reason || 'Ceza'
+        });
+        saveState();
+        patchGameViewInPlace();
+        MobileBridge.haptic('light');
+        audioManager.play('add_penalty');
+        const sign = amt >= 0 ? '+' : '';
+        showUndoToast(`${getPlayerName(idx)}: ${sign}${amt} puan`, 'warning');
+    }
+
+    function askCustomPenalty(idx) {
+        pendingPenaltyPlayerIdx = idx;
+        const desc = $('#custom-penalty-desc');
+        const input = $('#custom-penalty-input');
+        if (desc) desc.textContent = `${getPlayerName(idx)} için ceza veya düzeltme puanı seçin:`;
+        if (input) input.value = '';
+        $('#custom-penalty-modal').classList.add('active');
+        if (input) input.focus();
+    }
+
+    function quickAddPenalty(amt) {
+        if (pendingPenaltyPlayerIdx === null) return;
+        const idx = pendingPenaltyPlayerIdx;
+        closeCustomPenaltyModal();
+        addPenalty(idx, amt, amt < 0 ? 'Düzeltme' : 'Ceza');
+    }
+
+    function closeCustomPenaltyModal() {
+        $('#custom-penalty-modal').classList.remove('active');
+        pendingPenaltyPlayerIdx = null;
+    }
+
+    function confirmCustomPenalty() {
+        if (pendingPenaltyPlayerIdx === null) return;
+        const input = $('#custom-penalty-input');
+        const raw = input ? String(input.value).trim() : '';
+        if (raw === '' || Number.isNaN(Number(raw))) {
+            showToast('Geçerli bir sayı girin.', 'error');
+            return;
+        }
+        const idx = pendingPenaltyPlayerIdx;
+        closeCustomPenaltyModal();
+        addPenalty(idx, parseInt(raw, 10), 'Özel Ceza');
+    }
+
+    function editHistoryEntry(index) {
+        const h = state.history && state.history[index];
+        if (!h) return;
+        editTargetIndex = index;
+
+        const modal = $('#edit-modal');
+        const desc = $('#edit-modal-desc');
+        const roundWrap = $('#edit-modal-round-wrap');
+        const penaltyWrap = $('#edit-modal-penalty-wrap');
+
+        if (h.type === 'round') {
+            desc.textContent = `El #${h.roundNum} — bu elde her oyuncuya yazılan puanları güncelleyin.`;
+            penaltyWrap.hidden = true;
             roundWrap.hidden = false;
             for (let i = 0; i < 4; i++) {
                 const lab = $(`#edit-round-label-${i}`);
                 const inp = $(`#edit-round-score-${i}`);
                 if (lab) lab.textContent = getPlayerName(i);
-                if (inp) {
-                    inp.value = h.scores[i];
-                    inp.placeholder = String(h.scores[i]);
-                }
+                if (inp) inp.value = h.scores[i];
             }
+            modal.classList.add('active');
+            const first = $('#edit-round-score-0');
+            if (first) first.focus();
+        } else {
+            desc.textContent = `${getPlayerName(h.playerIdx)} — ${h.reason} (mevcut: ${h.amount}).`;
+            roundWrap.hidden = true;
+            penaltyWrap.hidden = false;
+            const pin = $('#edit-modal-input-penalty');
+            if (pin) pin.value = h.amount;
+            modal.classList.add('active');
+            if (pin) pin.focus();
         }
-        modal.classList.add('active');
-        const first = $('#edit-round-score-0');
-        if (first) first.focus();
-    } else {
-        desc.textContent = `${getPlayerName(h.playerIdx)} — ${h.reason} cezası (mevcut: ${h.amount} puan).`;
-        if (roundWrap) roundWrap.hidden = true;
-        if (penaltyWrap) penaltyWrap.hidden = false;
-        const lab = $('#edit-penalty-label');
-        if (lab) lab.textContent = `${getPlayerName(h.playerIdx)} — yeni ceza puanı`;
-        const pin = $('#edit-modal-input-penalty');
-        if (pin) {
-            pin.value = h.amount;
-            pin.placeholder = 'Yeni ceza';
-        }
-        modal.classList.add('active');
-        if (pin) pin.focus();
     }
-};
 
-window.confirmEditScore = function() {
-    if (editTargetIndex === null) return;
-    const h = state.history[editTargetIndex];
+    function confirmEditScore() {
+        if (editTargetIndex === null) return;
+        const h = state.history[editTargetIndex];
+        if (!h) return;
 
-    if (h.type === 'round') {
-        const newScores = [];
-        for (let i = 0; i < 4; i++) {
-            const inp = $(`#edit-round-score-${i}`);
-            const raw = inp ? String(inp.value).trim() : '';
+        if (h.type === 'round') {
+            const newScores = [];
+            for (let i = 0; i < 4; i++) {
+                const inp = $(`#edit-round-score-${i}`);
+                const raw = inp ? String(inp.value).trim() : '';
+                if (raw === '' || Number.isNaN(Number(raw))) {
+                    showToast('Her oyuncu için geçerli bir sayı girin.', 'error');
+                    return;
+                }
+                newScores.push(parseInt(raw, 10));
+            }
+            for (let i = 0; i < 4; i++) {
+                state.totals[i] += (newScores[i] - h.scores[i]);
+                h.scores[i] = newScores[i];
+            }
+            showToast('El skorları güncellendi.', 'success');
+        } else {
+            const pin = $('#edit-modal-input-penalty');
+            const raw = pin ? String(pin.value).trim() : '';
             if (raw === '' || Number.isNaN(Number(raw))) {
-                showToast('Her oyuncu için geçerli bir sayı girin.', 'error');
+                showToast('Geçerli bir sayı girin.', 'error');
                 return;
             }
-            newScores.push(parseInt(raw, 10));
+            const newAmt = parseInt(raw, 10);
+            state.totals[h.playerIdx] += (newAmt - h.amount);
+            h.amount = newAmt;
+            showToast('Ceza güncellendi.', 'success');
         }
-        for (let i = 0; i < 4; i++) {
-            const diff = newScores[i] - h.scores[i];
-            state.totals[i] += diff;
-            h.scores[i] = newScores[i];
-        }
-        showToast('El skorları güncellendi!', 'success');
-    } else {
-        const pin = $('#edit-modal-input-penalty');
-        const newVal = pin ? String(pin.value).trim() : '';
-        if (newVal === '' || Number.isNaN(Number(newVal))) {
-            showToast('Geçerli bir ceza puanı girin.', 'error');
-            return;
-        }
-        const newAmt = parseInt(newVal, 10);
-        const diff = newAmt - h.amount;
-        state.totals[h.playerIdx] += diff;
-        h.amount = newAmt;
-        showToast('Ceza güncellendi!', 'success');
+
+        saveState();
+        closeEditModal();
+        patchGameViewInPlace();
     }
 
-    saveState();
-    closeEditModal();
-};
-
-window.closeEditModal = function() {
-    $('#edit-modal').classList.remove('active');
-    const roundWrap = $('#edit-modal-round-wrap');
-    const penaltyWrap = $('#edit-modal-penalty-wrap');
-    if (roundWrap) roundWrap.hidden = true;
-    if (penaltyWrap) penaltyWrap.hidden = true;
-    editTargetIndex = null;
-    editTargetType = null;
-};
-
-window.deleteHistoryEntry = function(index) {
-    if (!confirm('Bu kaydı silmek istediğinize emin misiniz? Toplamlar geri alınacak.')) return;
-
-    const h = state.history[index];
-    if (!h) return;
-
-    if (h.type === 'round') {
-        for (let i = 0; i < 4; i++) {
-            state.totals[i] -= h.scores[i];
-        }
-    } else {
-        state.totals[h.playerIdx] -= h.amount;
+    function closeEditModal() {
+        $('#edit-modal').classList.remove('active');
+        $('#edit-modal-round-wrap').hidden = true;
+        $('#edit-modal-penalty-wrap').hidden = true;
+        editTargetIndex = null;
     }
 
-    state.history.splice(index, 1);
-    saveState();
-    showToast('Kayıt silindi.', 'info');
-};
+    function deleteHistoryEntry(index) {
+        if (!confirm('Bu kaydı silmek istediğinize emin misiniz? Toplam puanlar güncellenecek.')) return;
+        const h = state.history[index];
+        if (!h) return;
 
-/* ============================================
-   BİTİŞ & ARŞİV
-   ============================================ */
-// Mevcut maçı arşive ekler, adisyonu kaydeder ve state'i sıfırlar
-window.finishAndArchive = function() {
-    if(!confirm('Oyun sıfırlanacak ve veritabanı arşivine eklenecek, emin misiniz?')) return;
+        if (h.type === 'round') {
+            for (let i = 0; i < 4; i++) state.totals[i] -= h.scores[i];
+        } else {
+            state.totals[h.playerIdx] -= h.amount;
+        }
+        state.history.splice(index, 1);
+        saveState();
+        patchGameViewInPlace();
+        showToast('Kayıt silindi.', 'info');
+    }
 
-    let durationMins = state.startTime ? Math.floor((Date.now() - state.startTime) / 60000) : 0;
-    if(!state.archives) state.archives = [];
-    state.archives.push({ 
-        date: new Date().toLocaleString('tr-TR'), 
-        mode: state.mode, 
-        players: [...state.players], 
-        totals: [...state.totals], 
-        history: JSON.parse(JSON.stringify(state.history)),
-        duration: durationMins,
-        adisyon: JSON.parse(JSON.stringify(state.adisyon))
-    });
+    function finishAndArchive() {
+        if (!confirm('Maç bitirilip arşive kaydedilecek ve skorlar sıfırlanacak. Emin misiniz?')) return;
 
-    state.screen = 'setup'; 
-    state.startTime = null; 
-    state.players = ["", "", "", ""];
-    state.totals = [0, 0, 0, 0]; 
-    state.history = []; 
-    state.currentRound = getInitialRound();
-    state.adisyon = getInitialAdisyon();
-    prevTotals = [0, 0, 0, 0];
-    saveState();
-    showToast('Maç arşive eklendi!', 'success');
-};
+        const durationMins = state.startTime ? Math.max(1, Math.floor((Date.now() - state.startTime) / 60000)) : 0;
+        if (!Array.isArray(state.archives)) state.archives = [];
+        state.archives.push({
+            date: new Date().toLocaleString('tr-TR'),
+            mode: state.mode,
+            players: [...state.players],
+            totals: [...state.totals],
+            history: deepClone(state.history || []),
+            duration: durationMins,
+            adisyon: deepClone(state.adisyon || Okey101API.getInitialAdisyon())
+        });
 
-/* ============================================
-   İSTATİSTİKLER
-   ============================================ */
-// Verilen oyuncu(lar) için biten el sayısını ve toplam ceza puanını döndürür
-function getStats(pIdx1, pIdx2 = -1) {
-    let wins = 0; let pens = 0;
-    (state.history || []).forEach(h => {
-        if(h.type === 'round' && (h.winnerIdx == pIdx1 || h.winnerIdx == pIdx2)) wins++;
-        if(h.type === 'penalty' && (h.playerIdx == pIdx1 || h.playerIdx == pIdx2) && h.amount > 0) pens += h.amount;
-    });
-    return { wins, pens };
-}
+        state.screen = 'setup';
+        state.startTime = null;
+        state.totals = [0, 0, 0, 0];
+        state.history = [];
+        state.currentRound = Okey101API.getInitialRound();
+        state.adisyon = Okey101API.getInitialAdisyon();
+        uiState.showScoreboard = false;
+        uiState.showCalc = false;
+        uiState.showAdisyon = false;
 
-/* ============================================
-   ADISYON FUNCTIONS
-   ============================================ */
-window.updateAdisyonQty = function(itemId, delta) {
-    if (!state.adisyon) state.adisyon = getInitialAdisyon();
-    const item = state.adisyon.items.find(i => i.id === itemId);
-    if (item) {
+        saveState();
+        audioManager.play('game_over');
+        showToast('Maç arşive eklendi!', 'success');
+        renderCurrentView();
+    }
+
+    function getStats(pIdx1, pIdx2) {
+        let wins = 0;
+        let pens = 0;
+        const p2 = pIdx2 === undefined ? -1 : pIdx2;
+        (state.history || []).forEach((h) => {
+            if (h.type === 'round' && (h.winnerIdx == pIdx1 || h.winnerIdx == p2)) wins++;
+            if (h.type === 'penalty' && (h.playerIdx == pIdx1 || h.playerIdx == p2) && h.amount > 0) pens += h.amount;
+        });
+        return { wins, pens };
+    }
+
+    /* ============================================
+       DRAWERS, CALCULATOR & ADISYON
+       ============================================ */
+    function closeAllDrawers() {
+        uiState.showScoreboard = false;
+        uiState.showCalc = false;
+        uiState.showAdisyon = false;
+        updateDrawers();
+    }
+
+    function toggleScoreboard() {
+        uiState.showScoreboard = !uiState.showScoreboard;
+        if (uiState.showScoreboard) { uiState.showCalc = false; uiState.showAdisyon = false; }
+        updateDrawers();
+    }
+
+    function toggleCalc() {
+        uiState.showCalc = !uiState.showCalc;
+        if (uiState.showCalc) { uiState.showScoreboard = false; uiState.showAdisyon = false; }
+        updateDrawers();
+    }
+
+    function toggleAdisyon() {
+        uiState.showAdisyon = !uiState.showAdisyon;
+        if (uiState.showAdisyon) { uiState.showScoreboard = false; uiState.showCalc = false; }
+        updateDrawers();
+    }
+
+    function updateDrawers() {
+        const s = $('#score-drawer');
+        const c = $('#calc-drawer');
+        const a = $('#adisyon-drawer');
+        if (s) s.classList.toggle('open', uiState.showScoreboard);
+        if (c) c.classList.toggle('open', uiState.showCalc);
+        if (a) a.classList.toggle('open', uiState.showAdisyon);
+
+        const bs = $('#dock-btn-score');
+        const bc = $('#dock-btn-calc');
+        const ba = $('#dock-btn-adisyon');
+        if (bs) bs.classList.toggle('active', uiState.showScoreboard);
+        if (bc) bc.classList.toggle('active', uiState.showCalc);
+        if (ba) ba.classList.toggle('active', uiState.showAdisyon);
+    }
+
+    function calcPress(val) {
+        uiState.calcValue += val;
+        const disp = $('#calc-display');
+        if (disp) disp.value = uiState.calcValue;
+    }
+
+    function calcClear() {
+        uiState.calcValue = '';
+        const disp = $('#calc-display');
+        if (disp) disp.value = '';
+    }
+
+    function calcEval() {
+        const disp = $('#calc-display');
+        try {
+            const res = safeEvaluateCalc(uiState.calcValue);
+            uiState.calcValue = String(res);
+            if (disp) disp.value = uiState.calcValue;
+        } catch (_) {
+            if (disp) disp.value = 'Hata';
+            uiState.calcValue = '';
+        }
+    }
+
+    function getAdisyonTotal() {
+        if (!state.adisyon) return 0;
+        const itemsTotal = (state.adisyon.items || []).reduce((sum, i) => sum + (i.price * i.qty), 0);
+        return itemsTotal + (state.adisyon.customTotal || 0);
+    }
+
+    function updateAdisyonQty(itemId, delta) {
+        const item = state.adisyon.items.find(i => i.id === itemId);
+        if (!item) return;
         item.qty = Math.max(0, item.qty + delta);
         saveState();
         renderAdisyon();
     }
-};
 
-window.updateCustomTotal = function(val) {
-    if (!state.adisyon) state.adisyon = getInitialAdisyon();
-    state.adisyon.customTotal = parseInt(val) || 0;
-    saveState();
-    renderAdisyon();
-};
-
-window.editAdisyonPrice = function(itemId) {
-    if (!state.adisyon) state.adisyon = getInitialAdisyon();
-    const item = state.adisyon.items.find(i => i.id === itemId);
-    if (!item) return;
-    pendingAdisyonItemId = itemId;
-    $('#adisyon-price-desc').innerText = `${item.name} için yeni fiyat girin:`;
-    $('#adisyon-price-input').value = item.price;
-    $('#adisyon-price-modal').classList.add('active');
-    $('#adisyon-price-input').focus();
-};
-
-window.closeAdisyonPriceModal = function() {
-    $('#adisyon-price-modal').classList.remove('active');
-    pendingAdisyonItemId = null;
-};
-
-window.confirmAdisyonPriceEdit = function() {
-    if (!pendingAdisyonItemId) return;
-    const val = parseInt($('#adisyon-price-input').value);
-    if (isNaN(val) || val < 0) {
-        showToast('Geçersiz fiyat!', 'error');
-        return;
-    }
-    const item = state.adisyon.items.find(i => i.id === pendingAdisyonItemId);
-    if (item) {
-        item.price = val;
+    function updateCustomTotal(val) {
+        state.adisyon.customTotal = parseInt(val, 10) || 0;
         saveState();
         renderAdisyon();
-        showToast(`${item.name} fiyatı ${val}₺ olarak güncellendi!`, 'success');
     }
-    closeAdisyonPriceModal();
-};
 
-function getAdisyonTotal() {
-    if (!state.adisyon) return 0;
-    const itemsTotal = state.adisyon.items.reduce((sum, i) => sum + (i.price * i.qty), 0);
-    return itemsTotal + (state.adisyon.customTotal || 0);
-}
+    function editAdisyonPrice(itemId) {
+        const item = state.adisyon.items.find(i => i.id === itemId);
+        if (!item) return;
+        pendingAdisyonItemId = itemId;
+        $('#adisyon-price-desc').textContent = `${item.name} için yeni birim fiyat girin:`;
+        const inp = $('#adisyon-price-input');
+        inp.value = item.price;
+        $('#adisyon-price-modal').classList.add('active');
+        inp.focus();
+    }
 
-function renderAdisyon() {
-    const container = $('#adisyon-content');
-    if (!container) return;
+    function closeAdisyonPriceModal() {
+        $('#adisyon-price-modal').classList.remove('active');
+        pendingAdisyonItemId = null;
+    }
 
-    const total = getAdisyonTotal();
-    let itemsHtml = '';
+    function confirmAdisyonPriceEdit() {
+        if (!pendingAdisyonItemId) return;
+        const val = parseInt($('#adisyon-price-input').value, 10);
+        if (Number.isNaN(val) || val < 0) {
+            showToast('Geçersiz fiyat.', 'error');
+            return;
+        }
+        const item = state.adisyon.items.find(i => i.id === pendingAdisyonItemId);
+        if (item) {
+            item.price = val;
+            saveState();
+            renderAdisyon();
+            showToast(`${item.name} fiyatı ${val}₺ olarak güncellendi.`, 'success');
+        }
+        closeAdisyonPriceModal();
+    }
 
-    if (state.adisyon && state.adisyon.items) {
-        itemsHtml = state.adisyon.items.map(item => `
+    function renderAdisyon() {
+        const container = $('#adisyon-content');
+        if (!container) return;
+        const total = getAdisyonTotal();
+        const itemsHtml = (state.adisyon.items || []).map((item) => `
             <div class="adisyon-item">
-                <div class="item-icon">${item.icon}</div>
-                <div class="item-name">${item.name}</div>
-                <div class="item-price">
-                    ${item.price}₺
-                    <button class="edit-price-btn" onclick="editAdisyonPrice('${item.id}')">✏️</button>
+                <div class="adisyon-icon">${escapeHtml(item.icon)}</div>
+                <div class="adisyon-name">${escapeHtml(item.name)}</div>
+                <div class="adisyon-price-row">
+                    <span>${item.price}₺</span>
+                    <button type="button" class="btn-tiny" onclick="editAdisyonPrice('${escapeHtml(item.id)}')" title="Fiyat düzenle">✏️</button>
                 </div>
                 <div class="adisyon-controls">
-                    <button class="btn-danger btn-small" onclick="updateAdisyonQty('${item.id}', -1)">−</button>
-                    <span class="qty">${item.qty}</span>
-                    <button class="btn-success btn-small" onclick="updateAdisyonQty('${item.id}', 1)">+</button>
+                    <button type="button" class="btn-outline btn-sm" onclick="updateAdisyonQty('${escapeHtml(item.id)}', -1)">−</button>
+                    <span class="adisyon-qty">${item.qty}</span>
+                    <button type="button" class="btn-primary btn-sm" onclick="updateAdisyonQty('${escapeHtml(item.id)}', 1)">+</button>
                 </div>
             </div>
         `).join('');
+
+        container.innerHTML = `
+            <div class="adisyon-grid">${itemsHtml}</div>
+            <div style="margin-bottom: 12px;">
+                <input type="number" inputmode="numeric" placeholder="Ekstra tutar (₺)" value="${state.adisyon.customTotal || ''}" onchange="updateCustomTotal(this.value)">
+            </div>
+            <div class="adisyon-total-bar">
+                <strong>Toplam Adisyon</strong>
+                <span class="adisyon-total-val">${total}₺</span>
+            </div>
+        `;
     }
 
-    container.innerHTML = `
-        <div class="adisyon-grid">${itemsHtml}</div>
-        <div style="margin-bottom:12px;">
-            <input type="number" placeholder="Ekstra tutar (Örn: 50)" 
-                value="${state.adisyon?.customTotal || ''}" 
-                onchange="updateCustomTotal(this.value)">
-        </div>
-        <div class="adisyon-total">
-            <h4>Toplam Adisyon</h4>
-            <div class="big-total">${total}₺</div>
-        </div>
-    `;
-}
-
-/* ============================================
-   LOBBY RENDER
-   ============================================ */
-function renderLobby() {
-    const app = $('#app');
-
-app.innerHTML = `
-        <div class="lobby-header screen-enter">
-            <div class="header-content-wrapper">
-                <img src="logo.png" alt="101 Matik" class="header-logo-img">
-                <h1>101 MATİK</h1>
-            </div>
-        </div>
-
-        <div class="card screen-enter" style="animation-delay:0.05s">
-            <div style="text-align:center; margin-bottom:16px;">
-                <div class="user-badge" onclick="editUserName()">
-                    👤 <input type="text" id="user-name-input" value="${currentUser}" 
-                        onchange="saveUserName(this.value)" onclick="event.stopPropagation()">
-                </div>
-            </div>
-
-            <h3>🆕 Yeni Masa Kur</h3>
-            <div class="room-form">
-                <input type="text" id="new-room-name" placeholder="Masa İsmi (Örn: Cuma Akşamı)">
-                <input type="password" id="new-room-pass" placeholder="Şifre (Opsiyonel)">
-                <button class="btn-primary btn-glow" onclick="createRoom()">MASAYI KUR</button>
-            </div>
-        </div>
-
-        <a href="101Matik.apk" download style="display:block; text-decoration:none; margin-bottom:16px; animation: cardEnter 0.5s ease-out both 0.1s;">
-            <div class="card" style="background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; padding: 14px; display: flex; align-items: center; justify-content: space-between; border: none; margin-bottom:0; box-shadow: 0 4px 15px rgba(139,92,246,0.3);">
-                <div style="display:flex; align-items:center; gap: 12px;">
-                    <span style="font-size: 28px;">📱</span>
-                    <div style="text-align: left;">
-                        <div style="font-weight: 800; font-size: 14px; color:#fff;">Mobil Uygulamayı İndir</div>
-                        <div style="font-size: 12px; color:rgba(255,255,255,0.85);">Daha hızlı ve kesintisiz deneyim!</div>
-                    </div>
-                </div>
-                <span style="font-size: 20px;">⬇️</span>
-            </div>
-        </a>
-
-        <div class="card lobby-rooms-card screen-enter" style="animation-delay:0.15s">
-            <div class="lobby-rooms-head">
-                <div class="lobby-rooms-head-left">
-                    <span class="live-dot live-dot--pulse-red" aria-hidden="true"></span>
-                    <h3 class="lobby-rooms-title">Aktif Masalar</h3>
-                </div>
-                <span class="lobby-sync-label">Canlı Senkronize</span>
-            </div>
-            <div id="room-list" class="room-list">
-                <div class="loading-screen" style="min-height:auto; padding:30px;">
-                    <div class="spinner" style="width:30px; height:30px; border-width:3px;"></div>
-                    <p style="font-size:13px;">Masalar yükleniyor...</p>
-                </div>
-            </div>
-        </div>
-
-                        <div class="lobby-sponsor-premium" aria-label="Sponsor alanı">
-                <div class="lobby-sponsor-premium-inner">
-                    <div class="lobby-sponsor-premium-content">
-                        <span class="lobby-sponsor-star" aria-hidden="true">✦</span>
-                        <span class="lobby-sponsor-text">Sponsorlu İçerik Alanı</span>
-                    </div>
-                </div></div></div>
-
-<div class="card screen-enter" style="animation-delay:0.2s; border: 1px solid rgba(251,191,36,0.3); background: rgba(251,191,36,0.05);">
-<div class="card screen-enter" onclick="state.screen='rules'; render();" style="cursor:pointer; ...">
-            <h3 style="color: #fbbf24; text-align:left; margin-bottom:10px;">📜 Okey'in Altın Kuralları</h3>
-            <ul style="list-style: none; padding: 0; font-size: 13px; color: var(--text-muted); text-align: left; line-height: 1.8;">
-                <li>✨ <strong>Okey'e dönen</strong>, son taşı bekleyen her zaman kazanır.</li>
-                <li>✨ <strong>Yancının</strong> taşına güvenme, kendi taşını takip et.</li>
-                <li>✨ <strong>Hızlı oyna ENES</strong>, masanın enerjisini düşürme.</li>
-                <li>✨ <strong>Taş çalma</strong>, emeğinle ve zekanla bit.</li>
-                <li>✨ <strong>Perleri düzgün diz</strong>, kafan karışmasın!</li>
-            </ul>
-        </div>
-<div style="display:flex; align-items:center; gap:20px; font-size: 14px;">
-                <a href="https://github.com/mskus/okey-101" target="_blank" style="text-decoration:none; color:var(--text); opacity:0.8;" title="GitHub Kaynak Kodları">
-                    <span style="font-size:18px;">📂</span> GitHub
-                </a>
-                <span style="opacity:0.6;">🚀 v1.5.2</span>
-                <span style="opacity:0.6;">📅 ${new Date().getFullYear()}</span>
-            </div>
-
-            <div style="font-size: 12px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">
-                💻 Crafted with ❤️ by <span style="color:var(--primary-light)">Muhammed Şafak Kuş</span>
-            </div>
-        </footer>
-    `;
-
-    loadRoomList();
-    updateFooterCounts();
-    
-}
-
-function editUserName() {
-    const input = $('#user-name-input');
-    if (input) {
-        input.focus();
-        input.select();
+    function updateLiveTimer() {
+        if (!state.startTime) return;
+        const el = $('#live-timer');
+        if (el) el.textContent = formatDuration(Date.now() - state.startTime);
     }
-}
 
-window.saveUserName = function(name) {
-    if (setUserName(name)) {
-        currentUser = name.trim();
-        showToast(`İsminiz "${currentUser}" olarak güncellendi!`, 'success');
-    }
-};
-
-function loadRoomList() {
-    const listEl = $('#room-list');
-    if (!listEl) return;
-
-    if (lobbyListRef) lobbyListRef.off();
-    lobbyListRef = db.ref('lobiler');
-    lobbyListRef.on('value', snap => {
-        const listElNow = $('#room-list');
-        if (!listElNow) return;
-
-        const rooms = snap.val();
-        const now = Date.now();
-
-        if (!rooms || Object.keys(rooms).length === 0) {
-            listElNow.innerHTML = `
-                <div class="empty-rooms">
-                    <span class="emoji">🍃</span>
-                    <p>Henüz açık masa yok.<br>İlk masayı siz kurun!</p>
-                </div>
-            `;
-            return;
+    /* ============================================
+       INVITE & SHARE
+       ============================================ */
+    function getRoomShareUrl() {
+        let baseUrl = window.location.origin + window.location.pathname;
+        if (window.location.protocol === 'file:') {
+            baseUrl = 'https://mskus.github.io/okey-101/';
         }
+        return baseUrl + '?room=' + encodeURIComponent(currentRoomId);
+    }
 
-        Object.entries(rooms).forEach(([id, data]) => {
-            const created = data?.meta?.createdAt;
-            if (created && now - created > ROOM_MAX_AGE_MS) {
-                db.ref('lobiler/' + id).remove().catch(() => {});
+    function copyRoomLink() {
+        if (!currentRoomId) return;
+        const url = getRoomShareUrl();
+        const code = state.roomCode || currentRoomId.slice(0, 6).toUpperCase();
+
+        const modal = $('#invite-modal');
+        const codeEl = $('#invite-code-value');
+        const urlEl = $('#invite-url-text');
+        const qrHost = $('#invite-qr-host');
+
+        if (codeEl) codeEl.textContent = code;
+        if (urlEl) urlEl.textContent = url;
+        if (qrHost) {
+            qrHost.innerHTML = '';
+            const fallbackQr = () => {
+                qrHost.innerHTML = `<img width="180" height="180" alt="Masa QR" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(url)}">`;
+            };
+            if (typeof QRCode !== 'undefined') {
+                try {
+                    new QRCode(qrHost, { text: url, width: 180, height: 180 });
+                } catch (_) {
+                    fallbackQr();
+                }
+            } else {
+                fallbackQr();
             }
+        }
+        if (modal) modal.classList.add('active');
+    }
+
+    function copyRoomCodeFromModal() {
+        const code = state.roomCode || currentRoomId;
+        copyToClipboard(code, 'Masa kodu kopyalandı!');
+    }
+
+    function copyInviteUrlFromModal() {
+        copyToClipboard(getRoomShareUrl(), 'Davet linki kopyalandı!');
+    }
+
+    async function shareRoomLink() {
+        if (!currentRoomId) return;
+        const url = getRoomShareUrl();
+        const code = state.roomCode || '';
+        const shared = await MobileBridge.share({
+            title: `${appConfig.site.brandName} — ${state.roomName || 'Okey Masası'}`,
+            text: `101 Okey masama katıl!${code ? ' Masa Kodu: ' + code : ''}`,
+            url: url
+        });
+        if (!shared) {
+            copyInviteUrlFromModal();
+        }
+    }
+
+    function closeInviteModal() {
+        const modal = $('#invite-modal');
+        if (modal) modal.classList.remove('active');
+    }
+
+    /* ============================================
+       RENDERING: SHARED COMPONENTS
+       ============================================ */
+    function renderAnnouncementBar() {
+        const bar = $('#announcement-bar');
+        if (!bar) return;
+        const site = appConfig.site || {};
+        if (site.announcementEnabled && site.announcementText) {
+            const safeLink = Okey101API.isSafeUrl(site.announcementUrl) ? site.announcementUrl.trim() : '';
+            bar.hidden = false;
+            bar.innerHTML = `
+                <span>${escapeHtml(site.announcementText)}</span>
+                ${safeLink ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">Detaylar →</a>` : ''}
+            `;
+        } else {
+            bar.hidden = true;
+            bar.innerHTML = '';
+        }
+    }
+
+    function buildFooterHTML() {
+        const brand = escapeHtml(appConfig.site.brandName || '101 Matik');
+        const year = new Date().getFullYear();
+        return `
+            <footer class="site-footer">
+                <div class="live-pill">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span>${currentRoomId ? 'Bu Masada:' : 'Aktif Kullanıcı:'}</span>
+                    <strong id="active-users-count">${currentRoomId ? activeUsersRoom : activeUsersGlobal}</strong>
+                    <span id="active-users-names" style="opacity:0.75;"></span>
+                </div>
+                <nav class="footer-links" aria-label="Alt Menü">
+                    <button type="button" onclick="openStaticPage('rules')">101 Kuralları</button>
+                    <button type="button" onclick="openStaticPage('privacy')">Gizlilik Politikası</button>
+                    <button type="button" onclick="openStaticPage('terms')">Kullanım Koşulları</button>
+                    <button type="button" onclick="openStaticPage('about')">Hakkımızda &amp; İletişim</button>
+                </nav>
+                <div>© ${year} ${brand} · v${MobileBridge.version}</div>
+            </footer>
+        `;
+    }
+
+    function buildMobileAppPromoHTML() {
+        if (MobileBridge.isNative) return '';
+        const m = appConfig.mobile || {};
+        if (!m.showAppBanner) return '';
+        const hasAndroid = Okey101API.isSafeUrl(m.androidStoreUrl);
+        const hasIos = Okey101API.isSafeUrl(m.iosStoreUrl);
+        const hasApk = Okey101API.isSafeUrl(m.apkUrl);
+        if (!hasAndroid && !hasIos && !hasApk) return '';
+
+        return `
+            <section class="app-promo-card" aria-label="Mobil Uygulama">
+                <div class="app-promo-left">
+                    <div class="app-promo-icon" aria-hidden="true">📱</div>
+                    <div>
+                        <div class="app-promo-title">${escapeHtml(appConfig.site.brandName)} Mobil Uygulaması</div>
+                        <div class="app-promo-desc">Tam ekran, ekran açık tutma ve bildirim desteğiyle daha hızlı deneyim.</div>
+                    </div>
+                </div>
+                <div class="app-promo-actions">
+                    ${hasAndroid ? `<a class="btn-primary btn-sm btn-link" href="${escapeHtml(m.androidStoreUrl)}" target="_blank" rel="noopener noreferrer">Google Play</a>` : ''}
+                    ${hasIos ? `<a class="btn-secondary btn-sm btn-link" href="${escapeHtml(m.iosStoreUrl)}" target="_blank" rel="noopener noreferrer">App Store</a>` : ''}
+                    ${!hasAndroid && hasApk ? `<a class="btn-primary btn-sm btn-link" href="${escapeHtml(m.apkUrl)}" download>Android APK İndir</a>` : ''}
+                </div>
+            </section>
+        `;
+    }
+
+    /* ============================================
+       RENDERING: LOBBY
+       ============================================ */
+    function renderLobby() {
+        const app = $('#app');
+        app.className = 'app-shell';
+        const brand = escapeHtml(appConfig.site.brandName || '101 Matik');
+        const tagline = escapeHtml(appConfig.site.tagline || 'Canlı 101 Okey Skor & Masa Takip Platformu');
+
+        app.innerHTML = `
+            <header class="topbar">
+                <div class="topbar-brand" onclick="closeStaticPage()">
+                    <img src="logo.png" alt="${brand}" class="topbar-logo">
+                    <div class="topbar-title-group">
+                        <span class="topbar-title">${brand}</span>
+                        <span class="topbar-subtitle">${tagline}</span>
+                    </div>
+                </div>
+                <div class="topbar-actions">
+                    <div class="live-pill" title="Şu an sitedeki aktif kullanıcılar">
+                        <span class="live-dot" aria-hidden="true"></span>
+                        <strong id="active-users-count">${activeUsersGlobal}</strong>
+                        <span>çevrimiçi</span>
+                    </div>
+                    <button type="button" class="btn-outline btn-sm" onclick="openStaticPage('rules')">📜 Kurallar</button>
+                    <button type="button" class="btn-outline btn-icon" onclick="toggleTheme()" title="Tema değiştir">${getThemeIcon()}</button>
+                    <button type="button" class="btn-outline btn-icon" onclick="toggleMute()" title="Ses aç/kapa">${getMuteIcon()}</button>
+                </div>
+            </header>
+
+            <section class="lobby-hero">
+                <div class="lobby-hero-copy">
+                    <h1>Masayı kur, kodu paylaş, anlık takip et.</h1>
+                    <p>Masadaki herkes kendi telefonundan bağlanır; skorlar, çarpanlar ve adisyon saniyeler içinde senkronize olur.</p>
+                </div>
+                <div class="profile-pill">
+                    <span aria-hidden="true" style="font-size:18px;">👤</span>
+                    <div style="flex:1; min-width:0;">
+                        <label class="profile-pill-label" for="user-name-input">Görünen İsminiz</label>
+                        <input type="text" id="user-name-input" class="profile-pill-input" maxlength="24" value="${escapeHtml(currentUser)}" onchange="saveUserName(this.value)">
+                    </div>
+                </div>
+            </section>
+
+            <div class="ad-slot-wrapper" data-ad-slot="lobby_top"></div>
+
+            <main class="lobby-grid">
+                <div>
+                    <section class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">🔑 Masa Kodu ile Katıl</h2>
+                        </div>
+                        <div class="form-row">
+                            <input type="text" id="join-code-input" class="input-code" maxlength="16" placeholder="ÖRN: A7K9M2" onkeydown="if(event.key==='Enter')joinByRoomCode()">
+                            <button type="button" class="btn-primary" onclick="joinByRoomCode()">Katıl</button>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">➕ Yeni Masa Kur</h2>
+                        </div>
+                        <div class="form-stack">
+                            <input type="text" id="new-room-name" maxlength="40" placeholder="Masa ismi (Örn: Cuma Akşamı)" onkeydown="if(event.key==='Enter')createRoom()">
+                            <div class="segmented" role="group" aria-label="Oyun Modu">
+                                <button type="button" class="segmented-btn ${createRoomMode === 'single' ? 'active' : ''}" onclick="setCreateRoomMode('single')">Tekli Oyun</button>
+                                <button type="button" class="segmented-btn ${createRoomMode === 'team' ? 'active' : ''}" onclick="setCreateRoomMode('team')">Eşli Oyun</button>
+                            </div>
+                            <input type="password" id="new-room-pass" maxlength="32" placeholder="Masa şifresi (Opsiyonel — açık bırakılabilir)" onkeydown="if(event.key==='Enter')createRoom()">
+                            <button type="button" class="btn-primary btn-block" onclick="createRoom()">Masayı Oluştur</button>
+                        </div>
+                    </section>
+                </div>
+
+                <div>
+                    <section class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">
+                                <span class="live-dot live-dot--red" aria-hidden="true"></span>
+                                Aktif Masalar
+                            </h2>
+                            <span class="card-subtitle" id="rooms-count-label">Canlı</span>
+                        </div>
+
+                        <div class="rooms-toolbar">
+                            <input type="search" id="room-search-input" placeholder="Masa adı, kurucu veya kod ara..." value="${escapeHtml(lobbySearchQuery)}" oninput="onLobbySearch(this.value)">
+                            <div class="filter-pills">
+                                <button type="button" class="filter-pill ${lobbyFilter === 'all' ? 'active' : ''}" onclick="setLobbyFilter('all')">Tümü</button>
+                                <button type="button" class="filter-pill ${lobbyFilter === 'open' ? 'active' : ''}" onclick="setLobbyFilter('open')">Herkese Açık</button>
+                                <button type="button" class="filter-pill ${lobbyFilter === 'locked' ? 'active' : ''}" onclick="setLobbyFilter('locked')">Şifreli</button>
+                                <button type="button" class="filter-pill ${lobbyFilter === 'playing' ? 'active' : ''}" onclick="setLobbyFilter('playing')">Oyunda</button>
+                            </div>
+                        </div>
+
+                        <div id="room-list" class="room-list">
+                            <div class="empty-state">Masalar yükleniyor...</div>
+                        </div>
+                    </section>
+                </div>
+            </main>
+
+            <div class="ad-slot-wrapper" data-ad-slot="lobby_mid"></div>
+
+            ${buildMobileAppPromoHTML()}
+
+            ${buildFooterHTML()}
+        `;
+
+        loadRoomList();
+        AdManager.refreshAllSlots();
+    }
+
+    function setCreateRoomMode(mode) {
+        createRoomMode = mode === 'team' ? 'team' : 'single';
+        document.querySelectorAll('.segmented-btn').forEach((btn, idx) => {
+            btn.classList.toggle('active', (idx === 0 && createRoomMode === 'single') || (idx === 1 && createRoomMode === 'team'));
+        });
+    }
+
+    function onLobbySearch(val) {
+        lobbySearchQuery = String(val || '').trim().toLowerCase();
+        paintRoomList();
+    }
+
+    function setLobbyFilter(filter) {
+        lobbyFilter = filter;
+        document.querySelectorAll('.filter-pill').forEach((btn) => {
+            const target = btn.getAttribute('onclick') || '';
+            btn.classList.toggle('active', target.includes(`'${filter}'`));
+        });
+        paintRoomList();
+    }
+
+    function loadRoomList() {
+        detachLobbyList();
+        lobbyListRef = db.ref('lobiler');
+        lobbyListRef.on('value', (snap) => {
+            const rooms = snap.val() || {};
+            const now = Date.now();
+            const list = [];
+
+            Object.entries(rooms).forEach(([id, data]) => {
+                const created = data && data.meta && data.meta.createdAt;
+                if (created && now - created > Okey101API.ROOM_MAX_AGE_MS) {
+                    Okey101API.deleteRoom(id).catch(() => {});
+                    return;
+                }
+                list.push({ id, ...data });
+            });
+
+            list.sort((a, b) => ((b.meta && b.meta.createdAt) || 0) - ((a.meta && a.meta.createdAt) || 0));
+            cachedRooms = list;
+            paintRoomList();
+        });
+    }
+
+    function paintRoomList() {
+        const listEl = $('#room-list');
+        if (!listEl) return;
+
+        const filtered = cachedRooms.filter((room) => {
+            const hasPass = !!(room.meta && (room.meta.hasPassword || room.meta.password));
+            const isPlaying = room.state && room.state.screen === 'game';
+            if (lobbyFilter === 'open' && hasPass) return false;
+            if (lobbyFilter === 'locked' && !hasPass) return false;
+            if (lobbyFilter === 'playing' && !isPlaying) return false;
+
+            if (lobbySearchQuery) {
+                const hay = [
+                    room.meta && room.meta.name,
+                    room.meta && room.meta.createdBy,
+                    room.meta && room.meta.code
+                ].filter(Boolean).join(' ').toLowerCase();
+                if (!hay.includes(lobbySearchQuery)) return false;
+            }
+            return true;
         });
 
-        const roomArray = Object.entries(rooms)
-            .filter(([, data]) => {
-                const created = data?.meta?.createdAt;
-                return !(created && now - created > ROOM_MAX_AGE_MS);
-            })
-            .map(([id, data]) => ({ id, ...data }));
-        roomArray.sort((a, b) => (b.meta?.createdAt || 0) - (a.meta?.createdAt || 0));
+        const countLabel = $('#rooms-count-label');
+        if (countLabel) countLabel.textContent = `${filtered.length} masa`;
 
-        if (roomArray.length === 0) {
-            listElNow.innerHTML = `
-                <div class="empty-rooms">
-                    <span class="emoji">🍃</span>
-                    <p>Henüz açık masa yok.<br>İlk masayı siz kurun!</p>
+        if (filtered.length === 0) {
+            listEl.innerHTML = `
+                <div class="empty-state">
+                    <span class="empty-state-icon">🃏</span>
+                    <p>${cachedRooms.length === 0 ? 'Henüz açık masa yok. İlk masayı soldan hemen kurabilirsiniz.' : 'Aramanıza uygun masa bulunamadı.'}</p>
                 </div>
             `;
             return;
         }
 
-        listElNow.innerHTML = roomArray.map((room, idx) => {
-            const hasPass = room.meta && room.meta.password;
+        listEl.innerHTML = filtered.map((room) => {
+            const meta = room.meta || {};
+            const hasPass = !!(meta.hasPassword || meta.password);
             const onlineCount = room.onlineUsers ? Object.keys(room.onlineUsers).length : 0;
-            const isOwner = room.meta && room.meta.createdBy === currentUser;
-            const roomName = escapeHtml(room.meta?.name || 'İsimsiz Masa');
-            const creator = escapeHtml(room.meta?.createdBy || 'Bilinmiyor');
-            const timeStr = new Date(room.meta?.createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-            const deleteBtn = isOwner
-                ? `<button type="button" class="btn-room-action btn-room-action--delete" onclick="event.stopPropagation(); deleteRoom('${room.id}')" title="Masayı sil">🗑️</button>`
+            const isOwner = meta.createdBy === currentUser;
+            const isPlaying = room.state && room.state.screen === 'game';
+            const modeLabel = (room.state && room.state.mode === 'team') || meta.mode === 'team' ? 'Eşli' : 'Tekli';
+            const code = meta.code ? escapeHtml(meta.code) : '';
+            const timeStr = meta.createdAt
+                ? new Date(meta.createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
                 : '';
 
             return `
-<article class="room-item" style="cursor: pointer; animation: cardEnter 0.4s ease-out both ${idx * 0.05}s;" onclick="joinRoom('${room.id}', ${hasPass ? 'true' : 'false'})">
-                    <div class="room-item-details">
-                        <h4 class="room-item-name">${roomName}${hasPass ? ' <span class="room-lock" aria-label="Şifreli">🔒</span>' : ''}</h4>
-                        <span class="room-item-creator">Kurucu: ${creator}</span>
-                        <time class="room-item-time" datetime="${room.meta?.createdAt || ''}">${timeStr}</time>
+                <article class="room-card" onclick="joinRoom('${escapeHtml(room.id)}', ${hasPass ? 'true' : 'false'})">
+                    <div class="room-card-info">
+                        <div class="room-card-title-row">
+                            <span class="room-card-name">${escapeHtml(meta.name || 'İsimsiz Masa')}</span>
+                            ${hasPass ? '<span class="room-badge">🔒 Şifreli</span>' : ''}
+                            <span class="room-badge ${isPlaying ? 'room-badge--live' : ''}">${isPlaying ? 'Oyunda' : 'Hazırlık'}</span>
+                            <span class="room-badge">${modeLabel}</span>
+                            ${code ? `<span class="room-badge room-badge--code">${code}</span>` : ''}
+                        </div>
+                        <div class="room-card-meta">
+                            <span>Kurucu: ${escapeHtml(meta.createdBy || 'Misafir')}</span>
+                            <span>·</span>
+                            <span>👥 ${onlineCount}</span>
+                            ${timeStr ? `<span>·</span><span>${timeStr}</span>` : ''}
+                        </div>
                     </div>
-                    <div class="room-item-footer">
-                        <div class="room-item-online" title="Masada çevrimiçi">
-                            <span class="room-item-online-icon" aria-hidden="true">👥</span>
-                            <span class="room-item-online-count">${onlineCount}</span>
-                        </div>
-<div class="room-item-actions">
-                            ${deleteBtn}
-                            <div class="btn-room-action btn-room-action--join" style="pointer-events: none;">Katıl</div>
-                        </div>
+                    <div class="room-card-actions">
+                        ${isOwner ? `<button type="button" class="btn-danger-soft btn-sm" onclick="event.stopPropagation(); deleteRoom('${escapeHtml(room.id)}')" title="Masayı Sil">🗑️</button>` : ''}
+                        <span class="btn-primary btn-sm">Katıl</span>
                     </div>
                 </article>
             `;
         }).join('');
-    });
-}
-
-/* ============================================
-   MAIN RENDER
-   ============================================ */
-window.render = function() {
-
-    if (state.screen === 'rules') {
-        renderRulesPage();
-        return;
     }
 
-    if (!currentRoomId) {
-        renderLobby();
-        return;
-    }
+    /* ============================================
+       RENDERING: SETUP SCREEN
+       ============================================ */
+    function renderSetupScreen() {
+        const app = $('#app');
+        app.className = 'app-shell app-shell--game';
+        const roomName = escapeHtml(state.roomName || 'Masa');
+        const roomCode = escapeHtml(state.roomCode || '');
 
+        const archivesHTML = (!state.archives || state.archives.length === 0)
+            ? '<p class="card-subtitle" style="text-align:center; padding:12px 0;">Bu masada henüz tamamlanmış maç yok.</p>'
+            : state.archives.slice().reverse().map((a) => {
+                const isTeam = a.mode === 'team';
+                const totals = a.totals || [0, 0, 0, 0];
+                const tA = totals[0] + totals[1];
+                const tB = totals[2] + totals[3];
+                let winnerText = '';
+                if (isTeam) {
+                    winnerText = tA < tB ? `🏆 ${escapeHtml(getArchiveTeamName(a, 0))}`
+                        : tB < tA ? `🏆 ${escapeHtml(getArchiveTeamName(a, 1))}` : '🤝 Berabere';
+                } else {
+                    const min = Math.min(...totals);
+                    const wIdx = totals.indexOf(min);
+                    winnerText = `🏆 ${escapeHtml((a.players && a.players[wIdx]) || ('Oyuncu ' + (wIdx + 1)))}`;
+                }
+                const adTotal = a.adisyon
+                    ? (a.adisyon.items || []).reduce((s, i) => s + (i.price * i.qty), 0) + (a.adisyon.customTotal || 0)
+                    : 0;
 
-    const app = $('#app');
-    const roomName = state.roomName || 'Masa';
-const footerHTML = `
-        <footer class="footer-bar" style="flex-direction: column; gap: 10px; padding: 20px 0; border-top: 1px solid var(--border); margin-top: 30px;">
-            <div class="footer-pill footer-pill--online" style="border:none; box-shadow:none; background:transparent;">
-                <span class="live-dot live-dot--pulse-green" aria-hidden="true"></span>
-                <span id="active-users-label" class="footer-pill-label">Bu Masada:</span>
-                <strong id="active-users-count" class="footer-pill-value">${activeUsersRoom}</strong>
-            </div>
-            
-            <div style="display:flex; gap:15px; font-size: 12px; opacity: 0.6;">
-                <a href="https://github.com/mskus/okey-101" target="_blank" style="text-decoration:none; color:inherit;">📂 GitHub</a>
-                <span>🚀 v1.5.2</span>
-                <span>📅 ${new Date().getFullYear()}</span>
-            </div>
-
-            <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">
-                Geliştirici: Muhammed Şafak Kuş
-            </div>
-        </footer>
-    `;
-
-    if (state.screen === 'setup') {
-        app.innerHTML = `
-<div class="game-header screen-enter" style="flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 16px;">
-            <div class="game-title-wrapper" style="justify-content: space-between; margin-bottom: 0;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <img src="logo.png" class="game-logo-img">
-                    <h2 style="margin:0; font-size:16px;">101 Matik | <span style="color:var(--primary-light)">${roomName}</span></h2>
-                </div>
-                <div style="display:flex; gap:6px;">
-                    ${headerThemeMuteButtonsHTML()}
-                </div>
-            </div>
-            <div class="header-actions" style="justify-content: space-between; background: rgba(0,0,0,0.15); padding: 8px 12px; border-radius: 14px; border: 1px solid var(--border); display: flex; align-items: center;">
-                <span class="live-timer" id="live-timer" style="margin: 0; box-shadow: none; font-size: 14px; background: transparent; padding:0;">00:00</span>
-                <div style="display:flex; gap:8px;">
-                
-                    <button type="button" class="btn-primary btn-small" onclick="copyRoomLink()" style="padding: 8px 12px; font-size: 12px; width: auto; box-shadow: none;">🔗 Davet</button>
-                    
-                    <button type="button" class="btn-danger btn-small" onclick="leaveRoom()" style="padding: 8px 12px; font-size: 12px; width: auto; box-shadow: none;">🚪 Masadan Çık</button>
-                </div>
-            </div>
-        </div>
-
-            <div class="card screen-enter" style="animation-delay:0.1s">
-                <div class="fast-select-group" style="margin-bottom:20px;">
-                    <button class="btn-select ${state.mode === 'single' ? 'active' : ''}" onclick="setMode('single')">Tekli Oyun</button>
-                    <button class="btn-select ${state.mode === 'team' ? 'active' : ''}" onclick="setMode('team')">Eşli Oyun (1-2 / 3-4)</button>
-                </div>
-                ${state.mode === 'team' ? `
-                <div class="setup-player-groups">
-                    <div class="setup-group setup-group-team-a">
-                        <div class="setup-group-label">1. Grup</div>
-                        ${[0, 1].map((i) => `
-                        <input type="text" class="setup-player-input" value="${state.players[i]}" onchange="state.players[${i}]=this.value; saveState();" placeholder="${i + 1}. Oyuncu (opsiyonel)">
-                        `).join('')}
-                    </div>
-                    <div class="setup-group setup-group-team-b">
-                        <div class="setup-group-label">2. Grup</div>
-                        ${[2, 3].map((i) => `
-                        <input type="text" class="setup-player-input" value="${state.players[i]}" onchange="state.players[${i}]=this.value; saveState();" placeholder="${i + 1}. Oyuncu (opsiyonel)">
-                        `).join('')}
-                    </div>
-                </div>
-                ` : state.players.map((p, i) => `
-                    <input type="text" value="${p}" onchange="state.players[${i}]=this.value; saveState();" placeholder="${i+1}. Oyuncu İsmi (Boş bırakılabilir)">
-                `).join('')}
-                <button class="btn-primary btn-glow" style="margin-top:10px;" onclick="state.screen='game'; state.startTime=Date.now(); saveState();">MASAYI BAŞLAT</button>
-            </div>
-
-            <div class="card screen-enter" style="animation-delay:0.2s">
-                <h3>📦 Bulut Maç Arşivi</h3>
-                ${(!state.archives || state.archives.length === 0) ? '<p style="text-align:center; font-size:13px; color:var(--text-muted); margin-top:10px;">Henüz tamamlanmış maç yok.</p>' : state.archives.slice().reverse().map((a) => {
-                    let isTeam = a.mode === 'team'; 
-                    let tA = a.totals[0] + a.totals[1]; 
-                    let tB = a.totals[2] + a.totals[3];
-                    let winnerText = ""; 
-                    let bgClass = "";
-
-                    if(isTeam) {
-                        let teamA = getArchiveTeamName(a, 0); 
-                        let teamB = getArchiveTeamName(a, 1);
-                        if(tA < tB) { winnerText = `🏆 ${teamA}`; bgClass = "bg-team-a-light border-team-a"; }
-                        else if(tB < tA) { winnerText = `🏆 ${teamB}`; bgClass = "bg-team-b-light border-team-b"; }
-                        else winnerText = "🤝 Berabere";
-                    } else {
-                        let min = Math.min(...a.totals); 
-                        let wIdx = a.totals.indexOf(min);
-                        winnerText = `🏆 ${a.players[wIdx] || 'Oyuncu ' + (wIdx+1)}`;
-                    }
-
-                    let adisyonText = '';
-                    if (a.adisyon) {
-                        const adTotal = (a.adisyon.items || []).reduce((s, i) => s + (i.price * i.qty), 0) + (a.adisyon.customTotal || 0);
-                        if (adTotal > 0) adisyonText = `<div style="margin-top:6px; font-size:12px; color:var(--text-muted);">🧾 Adisyon: ${adTotal}₺</div>`;
-                    }
-
-                    return `
-                    <div class="${bgClass}" style="border:1px solid var(--border); padding:12px; margin-bottom:10px; border-radius:12px; font-size:13px; background:rgba(255,255,255,0.03);">
-                        <div style="display:flex; justify-content:space-between; margin-bottom:8px; border-bottom:1px solid var(--border); padding-bottom:5px;">
-                            <strong style="color:var(--primary-light);">${a.date} (${a.duration} dk)</strong>
+                return `
+                    <div class="archive-item">
+                        <div class="archive-item-head">
+                            <strong>${escapeHtml(a.date || '')} (${a.duration || 0} dk)</strong>
                             <strong>${winnerText}</strong>
                         </div>
-                        ${isTeam ? `<span class="${tA < tB ? 'text-team-a' : ''}">${getArchiveTeamName(a,0)}: ${tA}</span> | <span class="${tB < tA ? 'text-team-b' : ''}">${getArchiveTeamName(a,1)}: ${tB}</span>` : a.totals.join(' | ')}
-                        ${adisyonText}
-                    </div>`
-                }).join('')}
-            </div>
-            ${footerHTML}
+                        <div>
+                            ${isTeam
+                                ? `<span class="text-team-a">${escapeHtml(getArchiveTeamName(a, 0))}: ${tA}</span> · <span class="text-team-b">${escapeHtml(getArchiveTeamName(a, 1))}: ${tB}</span>`
+                                : totals.join(' · ')}
+                        </div>
+                        ${adTotal > 0 ? `<div style="margin-top:4px; color:var(--text-muted); font-size:12px;">🧾 Adisyon: ${adTotal}₺</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+        app.innerHTML = `
+            <header class="game-topbar">
+                <div class="game-topbar-left">
+                    <img src="logo.png" alt="101 Matik" class="topbar-logo" style="width:32px; height:32px;">
+                    <div class="room-title-block">
+                        <div class="room-title-text">${roomName}</div>
+                        ${roomCode ? `<div class="room-code-mini">Kod: ${roomCode}</div>` : ''}
+                    </div>
+                </div>
+                <div class="game-topbar-right">
+                    <button type="button" class="btn-primary btn-sm" onclick="copyRoomLink()">🔗 Davet</button>
+                    <button type="button" class="btn-outline btn-icon" onclick="toggleTheme()" title="Tema">${getThemeIcon()}</button>
+                    <button type="button" class="btn-danger-soft btn-sm" onclick="leaveRoom()">Çık</button>
+                </div>
+            </header>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🎮 Masa Hazırlığı</h2>
+                    <span class="card-subtitle">Oyuncuları belirleyin</span>
+                </div>
+
+                <div class="segmented" style="margin-bottom:14px;">
+                    <button type="button" class="segmented-btn ${state.mode === 'single' ? 'active' : ''}" onclick="setMode('single')">Tekli Oyun</button>
+                    <button type="button" class="segmented-btn ${state.mode === 'team' ? 'active' : ''}" onclick="setMode('team')">Eşli Oyun (1-2 / 3-4)</button>
+                </div>
+
+                ${state.mode === 'team' ? `
+                    <div class="setup-groups">
+                        <div class="setup-group">
+                            <div class="setup-group-label text-team-a">1. Takım</div>
+                            <input type="text" maxlength="20" value="${escapeHtml(state.players[0])}" oninput="updateSetupPlayer(0, this.value)" placeholder="1. Oyuncu (opsiyonel)">
+                            <input type="text" maxlength="20" value="${escapeHtml(state.players[1])}" oninput="updateSetupPlayer(1, this.value)" placeholder="2. Oyuncu (opsiyonel)">
+                        </div>
+                        <div class="setup-group">
+                            <div class="setup-group-label text-team-b">2. Takım</div>
+                            <input type="text" maxlength="20" value="${escapeHtml(state.players[2])}" oninput="updateSetupPlayer(2, this.value)" placeholder="3. Oyuncu (opsiyonel)">
+                            <input type="text" maxlength="20" value="${escapeHtml(state.players[3])}" oninput="updateSetupPlayer(3, this.value)" placeholder="4. Oyuncu (opsiyonel)">
+                        </div>
+                    </div>
+                ` : `
+                    <div class="form-stack" style="margin-bottom:14px;">
+                        ${[0, 1, 2, 3].map((i) => `
+                            <input type="text" maxlength="20" value="${escapeHtml(state.players[i])}" oninput="updateSetupPlayer(${i}, this.value)" placeholder="${i + 1}. Oyuncu ismi (boş bırakılabilir)">
+                        `).join('')}
+                    </div>
+                `}
+
+                <button type="button" class="btn-primary btn-block" onclick="startMatch()">Masayı Başlat</button>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">📦 Masa Arşivi</h2>
+                </div>
+                ${archivesHTML}
+            </section>
+
+            ${buildFooterHTML()}
         `;
-        return;
+
+        updateOnlineCounters();
     }
 
-    let scoreboardHTML = "";
-    if(state.mode === 'team') {
-        const teamATotal = state.totals[0] + state.totals[1];
-        const teamBTotal = state.totals[2] + state.totals[3];
-        const prevATotal = prevTotals[0] + prevTotals[1];
-        const prevBTotal = prevTotals[2] + prevTotals[3];
-        const flashTeamA = teamATotal !== prevATotal ? 'score-flash' : '';
-        const flashTeamB = teamBTotal !== prevBTotal ? 'score-flash' : '';
-        const diffTeams = Math.abs(teamATotal - teamBTotal);
-        const teamAWinsScore = teamATotal < teamBTotal;
-        const teamBWinsScore = teamBTotal < teamATotal;
-        const tieTeams = teamATotal === teamBTotal;
+    /* ============================================
+       RENDERING: GAME SCREEN (FOCUS-SAFE)
+       ============================================ */
+    function buildLiveScoreStripHTML() {
+        if (state.mode === 'team') {
+            const tA = state.totals[0] + state.totals[1];
+            const tB = state.totals[2] + state.totals[3];
+            return `
+                <div class="live-score-strip live-score-strip--team">
+                    <div class="strip-tile ${tA < tB ? 'strip-tile--lead' : ''}">
+                        <div class="strip-tile-name text-team-a">${escapeHtml(getTeamName(0))}${tA < tB ? ' 🏆' : ''}</div>
+                        <div class="strip-tile-val">${tA}</div>
+                    </div>
+                    <div class="strip-tile ${tB < tA ? 'strip-tile--lead' : ''}">
+                        <div class="strip-tile-name text-team-b">${escapeHtml(getTeamName(1))}${tB < tA ? ' 🏆' : ''}</div>
+                        <div class="strip-tile-val">${tB}</div>
+                    </div>
+                </div>
+            `;
+        }
+        const minVal = Math.min(...state.totals);
+        return `
+            <div class="live-score-strip">
+                ${[0, 1, 2, 3].map((i) => `
+                    <div class="strip-tile ${state.totals[i] === minVal ? 'strip-tile--lead' : ''}">
+                        <div class="strip-tile-name">${escapeHtml(getPlayerName(i))}</div>
+                        <div class="strip-tile-val">${state.totals[i]}</div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    function buildScoreboardHTML() {
+        if (state.mode === 'team') {
+            const tA = state.totals[0] + state.totals[1];
+            const tB = state.totals[2] + state.totals[3];
+            const diff = Math.abs(tA - tB);
+            let mvpIdx = 0;
+            for (let j = 1; j < 4; j++) {
+                if (state.totals[j] < state.totals[mvpIdx]) mvpIdx = j;
+            }
+            const cards = [0, 1, 2, 3].map((i) => {
+                const s = getStats(i);
+                const isMvp = i === mvpIdx;
+                const d = state.totals[i] - state.totals[mvpIdx];
+                return `
+                    <div class="sb-player-card">
+                        <div class="sb-player-head">
+                            <strong class="${i < 2 ? 'text-team-a' : 'text-team-b'}">${escapeHtml(getPlayerName(i))}${isMvp ? ' 👑' : ''}</strong>
+                            <span class="sb-player-total">${state.totals[i]}</span>
+                        </div>
+                        <div class="sb-stat-line"><span>Biten El</span><strong>${s.wins}</strong></div>
+                        <div class="sb-stat-line"><span>Ceza</span><strong>${s.pens}</strong></div>
+                        <div class="sb-stat-line"><span>MVP Farkı</span><strong>${d === 0 ? 'Lider' : '+' + d}</strong></div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="sb-team-banner">
+                    <div class="sb-team-box sb-team-box--a">
+                        <div class="text-team-a" style="font-size:12px; font-weight:700;">1. Takım (${escapeHtml(getTeamName(0))})</div>
+                        <span class="sb-team-score">${tA}</span>
+                    </div>
+                    <div class="sb-team-box sb-team-box--b">
+                        <div class="text-team-b" style="font-size:12px; font-weight:700;">2. Takım (${escapeHtml(getTeamName(1))})</div>
+                        <span class="sb-team-score">${tB}</span>
+                    </div>
+                </div>
+                <div class="sb-diff-pill">${tA === tB ? 'Takımlar berabere' : `Fark: ${diff} puan · ${tA < tB ? '1. Takım' : '2. Takım'} önde`}</div>
+                <div class="sb-players-grid">${cards}</div>
+            `;
+        }
 
         let mvpIdx = 0;
         for (let j = 1; j < 4; j++) {
             if (state.totals[j] < state.totals[mvpIdx]) mvpIdx = j;
         }
-
-        const playerCards = [0, 1, 2, 3].map((i) => {
-            const s = getStats(i);
-            const teamClass = i < 2 ? 'sb-player-team-a' : 'sb-player-team-b';
-            const flash = state.totals[i] !== prevTotals[i] ? 'score-flash' : '';
-            const isMvp = i === mvpIdx;
-            const diffFromMvp = state.totals[i] - state.totals[mvpIdx];
-            const name = getPlayerName(i);
-            const shortName = name.length > 14 ? name.substring(0, 14) + '…' : name;
-            return `
-            <article class="sb-player-card ${teamClass}">
-                <header class="sb-player-head">
-                    <span class="sb-player-name ${isMvp ? 'sb-player-mvp' : ''}">${shortName}${isMvp ? ' 👑 MVP' : ''}</span>
-                    <span class="sb-player-total ${flash}">${state.totals[i]}</span>
-                </header>
-                <dl class="sb-player-stats">
-                    <div class="sb-stat-row"><dt>Biten el</dt><dd>${s.wins}</dd></div>
-                    <div class="sb-stat-row"><dt>Toplam ceza</dt><dd>${s.pens}</dd></div>
-                    <div class="sb-stat-row sb-stat-mvp-diff"><dt>MVP farkı</dt><dd>${diffFromMvp === 0 ? '0 (MVP)' : '+' + diffFromMvp}</dd></div>
-                </dl>
-            </article>`;
-        }).join('');
-
-        const diffBanner = tieTeams
-            ? `<div class="scoreboard-team-diff-banner is-tie"><span>Takım skoru berabere</span></div>`
-            : `<div class="scoreboard-team-diff-banner">
-                <span class="scoreboard-fark-value">Fark: +${diffTeams}</span>
-                <span class="scoreboard-fark-lead">🏆 ${teamAWinsScore ? '1. Takım' : '2. Takım'} önde</span>
-            </div>`;
-
-        scoreboardHTML = `
-            <div class="scoreboard-team-shell">
-                <div class="scoreboard-team-summary">
-                    <div class="scoreboard-team-pill scoreboard-team-pill-a">
-                        <span class="scoreboard-team-pill-label">1. Takım${teamAWinsScore ? ' 🏆' : ''}</span>
-                        <span class="scoreboard-team-pill-total ${flashTeamA}">${teamATotal}</span>
-                    </div>
-                    <div class="scoreboard-team-pill scoreboard-team-pill-b">
-                        <span class="scoreboard-team-pill-label">2. Takım${teamBWinsScore ? ' 🏆' : ''}</span>
-                        <span class="scoreboard-team-pill-total ${flashTeamB}">${teamBTotal}</span>
-                    </div>
-                </div>
-                ${diffBanner}
-                <div class="scoreboard-players-grid">
-                    ${playerCards}
-                </div>
-            </div>`;
-    } else {
-        let mvpIdxSingle = 0;
-        for (let j = 1; j < 4; j++) {
-            if (state.totals[j] < state.totals[mvpIdxSingle]) mvpIdxSingle = j;
-        }
-        const leaderMin = state.totals[mvpIdxSingle];
-        scoreboardHTML = [0,1,2,3].map(i => {
-            let s = getStats(i);
-            const flash = state.totals[i] !== prevTotals[i] ? 'score-flash' : '';
-            const isMvp = i === mvpIdxSingle;
-            const diff = state.totals[i] - leaderMin;
-            return `<div class="score-box">
-                <h4>${getPlayerName(i).substring(0,8)}${isMvp ? ' 👑 MVP' : ''}</h4><div class="total ${flash}">${state.totals[i]}</div>
-                <div class="stat-detail" style="border-top:1px solid var(--border); padding-top:8px; margin-top:8px;">Biten: ${s.wins}<br>Toplam Ceza: ${s.pens}${diff === 0 ? '<br>MVP ile aynı' : `<br>MVP farkı: +${diff}`}</div>
-            </div>`;
-        }).join('');
-    }
-
-    let btnA = state.mode === 'team' ? 'bg-team-a-light text-team-a' : '';
-    let btnB = state.mode === 'team' ? 'bg-team-b-light text-team-b' : '';
-
-    const historyRows = (state.history || []).slice().reverse().map((h, revIdx) => {
-        const realIdx = (state.history || []).length - 1 - revIdx;
-        const isNew = newHistoryIds.has(h.id) ? 'history-row-new' : '';
-        if(h.type === 'round') {
-            let rowClass = (state.mode === 'team' && h.winnerIdx !== -1) ? ((h.winnerIdx == 0 || h.winnerIdx == 1) ? 'history-team-a' : 'history-team-b') : '';
-            return `<tr class="${rowClass} ${isNew}"><td><strong>${h.roundNum}</strong><span class="history-detail">${h.details}</span></td>${h.scores.map(s=>`<td>${s}</td>`).join('')}<td><div class="history-actions"><button class="btn-edit" onclick="editHistoryEntry(${realIdx})">✏️</button><button class="btn-delete" onclick="deleteHistoryEntry(${realIdx})">🗑️</button></div></td></tr>`;
-        } else {
-            let pClass = state.mode === 'team' ? ((h.playerIdx == 0 || h.playerIdx == 1) ? 'text-team-a' : 'text-team-b') : '';
-            return `<tr class="${isNew}" style="background:rgba(239,68,68,0.1)"><td colspan="5" class="history-penalty-cell"><strong class="${pClass}">${getPlayerName(h.playerIdx)}</strong>: ${h.amount} (${h.reason})</td><td><div class="history-actions"><button class="btn-edit" onclick="editHistoryEntry(${realIdx})">✏️</button><button class="btn-delete" onclick="deleteHistoryEntry(${realIdx})">🗑️</button></div></td></tr>`;
-        }
-    }).join('');
-
-    app.innerHTML = `
-<div class="game-header screen-enter" style="position: relative; z-index: 100; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            
-            <div style="flex-shrink: 0;">
-                <div class="live-timer" id="live-timer" style="font-size: 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border); padding: 6px 14px; border-radius: 20px; margin: 0; box-shadow: none;">00:00</div>
-            </div>
-
-            <div style="display:flex; align-items:center; justify-content:center; gap:6px; flex: 1; overflow: hidden;">
-                <img src="logo.png" class="game-logo-img" style="width: 22px; height: 22px; flex-shrink: 0;">
-                <h2 style="margin:0; font-size:15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                    101 Matik | <span style="color:var(--primary-light)">${roomName}</span>
-                </h2>
-            </div>
-            
-            <div class="settings-dropdown" style="flex-shrink: 0;">
-                <button type="button" class="btn-outline btn-icon" onclick="toggleSettingsMenu(event)" style="border-radius:12px; width:42px; height:42px; padding:0; justify-content:center; margin:0; background:rgba(255,255,255,0.05);">
-                    ☰
-                </button>
-                <div id="settings-menu" class="settings-menu-content" style="margin-top: 8px;">
-                                    <button class="menu-item" onclick="copyRoomLink()"><span>🔗</span> Davet Et</button>
-                    <button class="menu-item" onclick="toggleTheme()"><span>${getThemeToggleIcon()}</span> Temayı Değiştir</button>
-                    <button class="menu-item" onclick="toggleMute()"><span>${getMuteToggleIcon()}</span> Sesleri Kapa/Aç</button>
-<button class="menu-item" onclick="state.screen='rules'; render();"> <span>📜</span> Detaylı Kurallar</button>
-                    <div class="menu-divider"></div>
-                    <button class="menu-item danger" onclick="leaveRoom()"><span>🚪</span> Masadan Ayrıl</button>
-                </div>
-            </div>
-
-        </div>
-
-        <div class="card screen-enter" style="animation-delay:0.1s">
-            <div class="players-grid">
-                ${[0,1,2,3].map(i => `
-                    <div class="player-card ${state.mode==='team'?(i<2?'border-team-a':'border-team-b'):''}">
-                        <h4 class="${state.mode==='team'?(i<2?'text-team-a':'text-team-b'):''}">${getPlayerName(i).substring(0,12)}</h4>
-
-                        <input type="number" id="score-input-${i}" placeholder="202" value="${state.currentRound[`p${i}`].score}" oninput="state.currentRound['p${i}'].score = this.value;" onblur="saveState()">
-
-                        <div class="penalty-actions penalty-actions-row">
-                            <button type="button" class="btn-toggle ${state.currentRound[`p${i}`].double ? 'active' : ''}" onclick="toggleState(${i}, 'double')">Çift</button>
-                            <button type="button" class="btn-danger btn-small btn-penalty-inline" onclick="askCustomPenalty(${i})">Ceza</button>
+        return `
+            <div class="sb-players-grid">
+                ${[0, 1, 2, 3].map((i) => {
+                    const s = getStats(i);
+                    const isMvp = i === mvpIdx;
+                    const d = state.totals[i] - state.totals[mvpIdx];
+                    return `
+                        <div class="sb-player-card">
+                            <div class="sb-player-head">
+                                <strong>${escapeHtml(getPlayerName(i))}${isMvp ? ' 👑' : ''}</strong>
+                                <span class="sb-player-total">${state.totals[i]}</span>
+                            </div>
+                            <div class="sb-stat-line"><span>Biten El</span><strong>${s.wins}</strong></div>
+                            <div class="sb-stat-line"><span>Ceza</span><strong>${s.pens}</strong></div>
+                            <div class="sb-stat-line"><span>Lider Farkı</span><strong>${d === 0 ? 'Lider' : '+' + d}</strong></div>
                         </div>
-                    </div>`).join('')}
+                    `;
+                }).join('')}
             </div>
-        </div>
+        `;
+    }
 
-        <div class="card screen-enter" style="border: 2px dashed var(--primary); background: rgba(139,92,246,0.05); animation-delay:0.15s">
+    function buildHistoryRowsHTML() {
+        const hist = state.history || [];
+        if (hist.length === 0) {
+            return '<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">Henüz el kaydedilmedi.</td></tr>';
+        }
+        return hist.slice().reverse().map((h, revIdx) => {
+            const realIdx = hist.length - 1 - revIdx;
+            if (h.type === 'round') {
+                const rowClass = (state.mode === 'team' && h.winnerIdx >= 0)
+                    ? (h.winnerIdx < 2 ? 'history-row-team-a' : 'history-row-team-b')
+                    : '';
+                // Strip any legacy HTML tags if reading old Firebase records
+                const cleanDetail = String(h.details || '').replace(/<[^>]*>/g, '');
+                return `
+                    <tr class="${rowClass}">
+                        <td>
+                            <strong>#${h.roundNum}</strong>
+                            <span class="history-detail">${escapeHtml(cleanDetail)}</span>
+                        </td>
+                        ${(h.scores || [0, 0, 0, 0]).map(sc => `<td>${sc}</td>`).join('')}
+                        <td>
+                            <div class="history-actions">
+                                <button type="button" class="btn-tiny" onclick="editHistoryEntry(${realIdx})" title="Düzenle">✏️</button>
+                                <button type="button" class="btn-tiny" onclick="deleteHistoryEntry(${realIdx})" title="Sil">🗑️</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+            return `
+                <tr class="history-row-penalty">
+                    <td colspan="5">
+                        <strong>${escapeHtml(getPlayerName(h.playerIdx))}</strong>: ${h.amount >= 0 ? '+' : ''}${h.amount} (${escapeHtml(h.reason || 'Ceza')})
+                    </td>
+                    <td>
+                        <div class="history-actions">
+                            <button type="button" class="btn-tiny" onclick="editHistoryEntry(${realIdx})" title="Düzenle">✏️</button>
+                            <button type="button" class="btn-tiny" onclick="deleteHistoryEntry(${realIdx})" title="Sil">🗑️</button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
 
-            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px; text-align:center;">🏁Kim Bitti?</p>
-            <div class="winner-cols">
-                <div class="winner-col">
-                    <button id="win-btn-0" class="btn-select btn-winner ${state.currentRound.winner == '0' ? 'active' : ''} ${btnA}" onclick="setWinner('0')">${getPlayerName(0).substring(0,8)}</button>
-                    <button id="win-btn-1" class="btn-select btn-winner ${state.currentRound.winner == '1' ? 'active' : ''} ${btnA}" onclick="setWinner('1')">${getPlayerName(1).substring(0,8)}</button>
+    function buildFinishControlsHTML() {
+        const winner = state.currentRound.winner;
+        const winType = state.currentRound.winType;
+        const clsA = state.mode === 'team' ? 'team-a-tint' : '';
+        const clsB = state.mode === 'team' ? 'team-b-tint' : '';
+
+        return `
+            <div class="section-label">1. Kim Bitti?</div>
+            <div class="winner-grid">
+                <button type="button" class="btn-select ${clsA} ${winner === '0' ? 'active' : ''}" onclick="setWinner('0')">${escapeHtml(getPlayerName(0))}</button>
+                <button type="button" class="btn-select ${clsA} ${winner === '1' ? 'active' : ''}" onclick="setWinner('1')">${escapeHtml(getPlayerName(1))}</button>
+                <button type="button" class="btn-select ${clsB} ${winner === '2' ? 'active' : ''}" onclick="setWinner('2')">${escapeHtml(getPlayerName(2))}</button>
+                <button type="button" class="btn-select ${clsB} ${winner === '3' ? 'active' : ''}" onclick="setWinner('3')">${escapeHtml(getPlayerName(3))}</button>
+            </div>
+            <button type="button" class="btn-select btn-block ${winner === '-1' ? 'active' : ''}" onclick="setWinner('-1')">Biten Yok (Taş Bitti)</button>
+
+            ${winner === '-1' ? `
+                <div class="round-submit-row">
+                    <button type="button" class="btn-primary btn-block" onclick="calculateRound()">Biten Yok — Eli Hesapla</button>
                 </div>
-                <div class="winner-col">
-                    <button id="win-btn-2" class="btn-select btn-winner ${state.currentRound.winner == '2' ? 'active' : ''} ${btnB}" onclick="setWinner('2')">${getPlayerName(2).substring(0,8)}</button>
-                    <button id="win-btn-3" class="btn-select btn-winner ${state.currentRound.winner == '3' ? 'active' : ''} ${btnB}" onclick="setWinner('3')">${getPlayerName(3).substring(0,8)}</button>
+            ` : `
+                <div class="section-label" style="margin-top:14px;">2. Nasıl Bitti? (Seçince Hesaplanır)</div>
+                <div class="win-type-grid">
+                    <button type="button" class="btn-select ${winType === 'normal' ? 'active' : ''}" onclick="setWinType('normal')">Normal (−101)</button>
+                    <button type="button" class="btn-select ${winType === 'joker' ? 'active' : ''}" onclick="setWinType('joker')">Joker (−202)</button>
+                    <button type="button" class="btn-select ${winType === 'elden' ? 'active' : ''}" onclick="setWinType('elden')">Elden (−202)</button>
+                    <button type="button" class="btn-select ${winType === 'elden_joker' ? 'active' : ''}" onclick="setWinType('elden_joker')">Elden+Jkr (−404)</button>
                 </div>
-            </div>
-            <button id="win-btn--1" class="btn-select btn-winner btn-nobody ${state.currentRound.winner == '-1' ? 'active' : ''}" style="width:100%; margin-top:5px;" onclick="setWinner('-1')">BİTEN YOK</button>
+            `}
+        `;
+    }
 
-            <div id="win-type-group" style="${state.currentRound.winner === '-1' ? 'opacity:0.4; pointer-events:none;' : ''}">
-                <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px; text-align:center; margin-top:15px;">Nasıl Bitti?</p>
-                <button id="type-btn-normal" class="btn-select btn-type ${state.currentRound.winType == 'normal' ? 'active' : ''}" style="width:100%; margin-bottom:10px;" onclick="setWinType('normal')">Normal</button>
-                <div class="win-type-bottom">
-                    <button id="type-btn-joker" class="btn-select btn-type ${state.currentRound.winType == 'joker' ? 'active' : ''}" onclick="setWinType('joker')">Joker</button>
-                    <button id="type-btn-elden" class="btn-select btn-type ${state.currentRound.winType == 'elden' ? 'active' : ''}" onclick="setWinType('elden')">Elden</button>
-                    <button id="type-btn-elden_joker" class="btn-select btn-type ${state.currentRound.winType == 'elden_joker' ? 'active' : ''}" onclick="setWinType('elden_joker')">Elden+Jkr</button>
-                </div>
-            </div>
-        </div>
+    function renderGameScreen() {
+        const app = $('#app');
+        app.className = 'app-shell app-shell--game';
+        const roomName = escapeHtml(state.roomName || 'Masa');
+        const roomCode = escapeHtml(state.roomCode || '');
 
-        <div class="card screen-enter" style="margin-bottom:30px; animation-delay:0.2s">
-            <h3>📜 Geçmiş</h3>
-            <div style="overflow-x:auto;">
-                <table class="history-table">
-                    <thead><tr><th>El</th>${[0,1,2,3].map(i=>`<th>${getPlayerName(i).substring(0,6)}</th>`).join('')}<th>İşlem</th></tr></thead>
-                    <tbody>${historyRows}</tbody>
-                </table>
-            </div>
-            <button class="btn-danger" style="margin-top: 15px;" onclick="finishAndArchive()">MAÇI BİTİR</button>
-        </div>
+        app.innerHTML = `
+            <div id="game-view-root">
+                <header class="game-topbar">
+                    <div class="game-topbar-left">
+                        <span class="live-timer" id="live-timer">00:00</span>
+                        <div class="room-title-block">
+                            <div class="room-title-text">${roomName}</div>
+                            ${roomCode ? `<div class="room-code-mini">Kod: ${roomCode}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="game-topbar-right">
+                        <button type="button" class="btn-primary btn-sm" onclick="copyRoomLink()">🔗 Davet</button>
+                        <div class="settings-dropdown">
+                            <button type="button" class="btn-outline btn-icon" onclick="toggleSettingsMenu(event)" aria-label="Menü">☰</button>
+                            <div id="settings-menu" class="settings-menu-content">
+                                <button type="button" class="menu-item" onclick="copyRoomLink()">🔗 Masa Daveti / QR</button>
+                                <button type="button" class="menu-item" onclick="toggleTheme()">${getThemeIcon()} Tema Değiştir</button>
+                                <button type="button" class="menu-item" onclick="toggleMute()">${getMuteIcon()} Ses Aç/Kapa</button>
+                                <button type="button" class="menu-item" onclick="openStaticPage('rules')">📜 101 Kuralları</button>
+                                <div class="menu-divider"></div>
+                                <button type="button" class="menu-item danger" onclick="leaveRoom()">🚪 Masadan Ayrıl</button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
 
-        <div class="game-chat-panel card screen-enter" style="animation-delay:0.22s; margin-bottom:16px;">
-            <div class="game-chat-header">💬 Sohbet</div>
-            <div id="game-chat-messages" class="game-chat-messages" aria-live="polite"></div>
+                <div id="live-score-strip-host">${buildLiveScoreStripHTML()}</div>
 
-            <div class="game-chat-form">
-                <input type="text" id="game-chat-input" maxlength="500" placeholder="Mesaj yazın…" autocomplete="off">
-                <button type="button" class="btn-primary btn-chat-send" onclick="sendChatMessage()">Gönder</button>
+                <section class="card">
+                    <div class="players-grid">
+                        ${[0, 1, 2, 3].map((i) => `
+                            <div class="player-card ${state.mode === 'team' ? (i < 2 ? 'player-card--team-a' : 'player-card--team-b') : ''}">
+                                <div class="player-card-head">
+                                    <span class="player-card-name ${state.mode === 'team' ? (i < 2 ? 'text-team-a' : 'text-team-b') : ''}">${escapeHtml(getPlayerName(i))}</span>
+                                    <span class="player-card-total" id="p-total-${i}">${state.totals[i]}</span>
+                                </div>
+                                <input type="number" inputmode="numeric" class="score-input" id="score-input-${i}" placeholder="202" value="${escapeHtml(state.currentRound[`p${i}`].score)}" oninput="onScoreInput(${i}, this.value)" onblur="saveState()">
+                                <div class="player-actions-row">
+                                    <button type="button" id="double-btn-${i}" class="btn-toggle ${state.currentRound[`p${i}`].double ? 'active' : ''}" onclick="togglePlayerDouble(${i})">Çift x2</button>
+                                    <button type="button" class="btn-danger-soft btn-sm" style="padding:8px 6px; font-size:12px;" onclick="askCustomPenalty(${i})">Ceza</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </section>
 
-                
-            </div>
-                        <div class="lobby-sponsor-premium" aria-label="Sponsor alanı">
-                <div class="lobby-sponsor-premium-inner">
-                    <div class="lobby-sponsor-premium-content">
-                        <span class="lobby-sponsor-star" aria-hidden="true">✦</span>
-                        <span class="lobby-sponsor-text">Sponsorlu İçerik Alanı</span>
+                <section class="card finish-card" id="finish-controls-host">
+                    ${buildFinishControlsHTML()}
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">📜 El Geçmişi</h2>
+                        <button type="button" class="btn-danger-soft btn-sm" onclick="finishAndArchive()">Maçı Bitir</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>El</th>
+                                    ${[0, 1, 2, 3].map(i => `<th>${escapeHtml(getPlayerName(i).slice(0, 7))}</th>`).join('')}
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody">${buildHistoryRowsHTML()}</tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">💬 Masa Sohbeti</h2>
+                    </div>
+                    <div id="game-chat-messages" class="chat-messages" aria-live="polite"></div>
+                    <div class="form-row">
+                        <input type="text" id="game-chat-input" maxlength="500" placeholder="Mesaj yazın..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatMessage();}">
+                        <button type="button" class="btn-primary" onclick="sendChatMessage()">Gönder</button>
+                    </div>
+                </section>
+
+                <div class="ad-slot-wrapper" data-ad-slot="game_bottom"></div>
+
+                ${buildFooterHTML()}
+
+                <!-- Drawers -->
+                <div id="calc-drawer" class="bottom-drawer ${uiState.showCalc ? 'open' : ''}">
+                    <div class="drawer-header">
+                        <strong>🧮 Hesap Makinesi</strong>
+                        <button type="button" class="btn-outline btn-sm" onclick="closeAllDrawers()">Kapat</button>
+                    </div>
+                    <input type="text" id="calc-display" class="calc-display" value="${escapeHtml(uiState.calcValue)}" readonly>
+                    <div class="calc-grid">
+                        <button type="button" class="calc-btn" onclick="calcPress('7')">7</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('8')">8</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('9')">9</button>
+                        <button type="button" class="calc-btn calc-btn-op" onclick="calcPress('/')">÷</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('4')">4</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('5')">5</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('6')">6</button>
+                        <button type="button" class="calc-btn calc-btn-op" onclick="calcPress('*')">×</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('1')">1</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('2')">2</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('3')">3</button>
+                        <button type="button" class="calc-btn calc-btn-op" onclick="calcPress('-')">−</button>
+                        <button type="button" class="calc-btn calc-btn-c" onclick="calcClear()">C</button>
+                        <button type="button" class="calc-btn" onclick="calcPress('0')">0</button>
+                        <button type="button" class="calc-btn calc-btn-eq" onclick="calcEval()">=</button>
+                        <button type="button" class="calc-btn calc-btn-op" onclick="calcPress('+')">+</button>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        ${footerHTML}
-
-        <!-- Drawers -->
-        <div id="calc-drawer" class="bottom-drawer ${uiState.showCalc ? 'open' : ''}">
-            <div class="calc-container">
-                <input type="text" id="calc-display" class="calc-display" value="${uiState.calcValue}" readonly>
-                <div class="calc-grid">
-                    <button class="calc-btn" onclick="calcPress('7')">7</button><button class="calc-btn" onclick="calcPress('8')">8</button><button class="calc-btn" onclick="calcPress('9')">9</button><button class="calc-btn calc-btn-op" onclick="calcPress('/')">÷</button>
-                    <button class="calc-btn" onclick="calcPress('4')">4</button><button class="calc-btn" onclick="calcPress('5')">5</button><button class="calc-btn" onclick="calcPress('6')">6</button><button class="calc-btn calc-btn-op" onclick="calcPress('*')">×</button>
-                    <button class="calc-btn" onclick="calcPress('1')">1</button><button class="calc-btn" onclick="calcPress('2')">2</button><button class="calc-btn" onclick="calcPress('3')">3</button><button class="calc-btn calc-btn-op" onclick="calcPress('-')">−</button>
-                    <button class="calc-btn calc-btn-c" onclick="calcClear()">C</button><button class="calc-btn" onclick="calcPress('0')">0</button><button class="calc-btn calc-btn-eq" onclick="calcEval()">=</button><button class="calc-btn calc-btn-op" onclick="calcPress('+')">+</button>
+                <div id="score-drawer" class="bottom-drawer ${uiState.showScoreboard ? 'open' : ''}">
+                    <div class="drawer-header">
+                        <strong>📊 Detaylı Skor Tablosu</strong>
+                        <button type="button" class="btn-outline btn-sm" onclick="closeAllDrawers()">Kapat</button>
+                    </div>
+                    <div id="scoreboard-drawer-body">${buildScoreboardHTML()}</div>
                 </div>
+
+                <div id="adisyon-drawer" class="bottom-drawer ${uiState.showAdisyon ? 'open' : ''}">
+                    <div class="drawer-header">
+                        <strong>🧾 Masa Adisyonu</strong>
+                        <button type="button" class="btn-outline btn-sm" onclick="closeAllDrawers()">Kapat</button>
+                    </div>
+                    <div id="adisyon-content"></div>
+                </div>
+
+                <nav class="drawer-bar" aria-label="Oyun Araçları">
+                    <button type="button" id="dock-btn-calc" class="drawer-bar-btn ${uiState.showCalc ? 'active' : ''}" onclick="toggleCalc()">🧮 Hesap</button>
+                    <button type="button" id="dock-btn-adisyon" class="drawer-bar-btn ${uiState.showAdisyon ? 'active' : ''}" onclick="toggleAdisyon()">🧾 Adisyon</button>
+                    <button type="button" id="dock-btn-score" class="drawer-bar-btn ${uiState.showScoreboard ? 'active' : ''}" onclick="toggleScoreboard()">📊 Skorlar</button>
+                </nav>
             </div>
-        </div>
+        `;
 
-        <div id="score-drawer" class="bottom-drawer ${uiState.showScoreboard ? 'open' : ''}">
-            <div class="scoreboard ${state.mode==='team'?'team-mode':''}">
-                ${scoreboardHTML}
-            </div>
-        </div>
-
-        <div id="adisyon-drawer" class="bottom-drawer ${uiState.showAdisyon ? 'open' : ''}">
-            <div id="adisyon-content" class="adisyon-container">
-                <!-- Rendered dynamically -->
-            </div>
-        </div>
-
-        <!-- Drawer Bar -->
-        <div class="drawer-bar">
-            <button class="drawer-bar-btn calc ${uiState.showCalc ? 'active' : ''}" onclick="toggleCalc()">
-                🧮 Hesap Makinesi
-            </button>
-            <button class="drawer-bar-btn adisyon ${uiState.showAdisyon ? 'active' : ''}" onclick="toggleAdisyon()">
-                🧾 Adisyon
-            </button>
-            <button class="drawer-bar-btn score ${uiState.showScoreboard ? 'active' : ''}" onclick="toggleScoreboard()">
-                📊 Skor Tablosu
-            </button>
-        </div>
-    `;
-
-
-    updateDrawers(); 
-    updateLiveTimer();
-    renderAdisyon();
-    prevTotals = [...state.totals];
-
-    updateFooterCounts(); // EKLENECEK SATIR BURASI
-
-    if (currentRoomId && state.screen === 'game') {
+        updateLiveTimer();
+        renderAdisyon();
+        updateOnlineCounters();
         attachChat(currentRoomId);
-        // ...
-        const chatInput = $('#game-chat-input');
-        if (chatInput) {
-            chatInput.onkeydown = function (e) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    sendChatMessage();
-                }
-            };
-        }
-    } else {
-        detachChat();
+        AdManager.refreshAllSlots();
     }
-    
-};
 
-/* ============================================
-   ROOM LINK COPY
-   ============================================ */
-window.copyRoomLink = function() {
-    if (!currentRoomId) return;
-    
-    // APK içindeyse (file://) ana domain'i manuel ver
-    let baseUrl = window.location.origin + window.location.pathname;
-    if (window.location.protocol === 'file:') {
-        baseUrl = 'https://mskus.github.io/okey-101/'; 
-    }
-    
-    const url = baseUrl + '?room=' + currentRoomId;
-    
-    const modal = $('#invite-modal');
-    const urlEl = $('#invite-url-text');
-    const qrHost = $('#invite-qr-host');
-    if (urlEl) urlEl.textContent = url;
-    if (qrHost) {
-        qrHost.innerHTML = '';
-        const imgQr = () => {
-            qrHost.innerHTML = `<img class="invite-qr-img" width="200" height="200" alt="Davet QR" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}">`;
-        };
-        if (typeof QRCode !== 'undefined') {
-            try {
-                new QRCode(qrHost, url);
-                const img = qrHost.querySelector('img');
-                if (img) {
-                    img.width = 200;
-                    img.height = 200;
-                    img.className = 'invite-qr-img';
-                    img.alt = 'Davet QR';
-                }
-            } catch (e) {
-                imgQr();
+    function patchGameViewInPlace() {
+        const stripHost = $('#live-score-strip-host');
+        if (stripHost) stripHost.innerHTML = buildLiveScoreStripHTML();
+
+        for (let i = 0; i < 4; i++) {
+            const totalEl = $(`#p-total-${i}`);
+            if (totalEl) totalEl.textContent = String(state.totals[i]);
+
+            const inp = $(`#score-input-${i}`);
+            if (inp && document.activeElement !== inp) {
+                inp.value = state.currentRound[`p${i}`].score || '';
             }
+
+            const dblBtn = $(`#double-btn-${i}`);
+            if (dblBtn) dblBtn.classList.toggle('active', !!state.currentRound[`p${i}`].double);
+        }
+
+        const finishHost = $('#finish-controls-host');
+        if (finishHost) finishHost.innerHTML = buildFinishControlsHTML();
+
+        const histBody = $('#history-tbody');
+        if (histBody) histBody.innerHTML = buildHistoryRowsHTML();
+
+        const sbBody = $('#scoreboard-drawer-body');
+        if (sbBody) sbBody.innerHTML = buildScoreboardHTML();
+
+        renderAdisyon();
+        updateDrawers();
+        updateLiveTimer();
+    }
+
+    function onScoreInput(idx, val) {
+        state.currentRound[`p${idx}`].score = val;
+    }
+
+    /* ============================================
+       RENDERING: STATIC & LEGAL PAGES (ADSENSE READY)
+       ============================================ */
+    function openStaticPage(page) {
+        localView = page;
+        renderCurrentView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeStaticPage() {
+        localView = null;
+        renderCurrentView();
+    }
+
+    function renderStaticPage(page) {
+        const app = $('#app');
+        app.className = 'app-shell app-shell--game';
+        const brand = escapeHtml(appConfig.site.brandName || '101 Matik');
+        const email = escapeHtml(appConfig.site.contactEmail || 'destek@101matik.com');
+
+        let title = '101 Okey Rehberi';
+        let bodyHtml = '';
+
+        if (page === 'rules') {
+            title = '101 Okey Kuralları & Puanlama Rehberi';
+            bodyHtml = `
+                <h2>101 Okey Nasıl Oynanır?</h2>
+                <p>101 Okey, 106 taş ve 4 oyuncu (tekli veya 2'şerli eşli) ile oynanan strateji ve dikkat oyunudur. Amaç, eldeki taşları kurallı perler haline getirerek yere açmak ve oyun sonunda <strong>en düşük ceza puanına</strong> sahip olmaktır.</p>
+
+                <h3>1. Taş Dağıtımı</h3>
+                <p>Dağıtıcı her oyuncuya 21 taş, kendisine ise 22 taş dağıtır. 22 taşı olan oyuncu taş çekmeden bir taş atarak eli başlatır.</p>
+
+                <h3>2. Eli Açma (101 Kuralı ve Çift)</h3>
+                <ul>
+                    <li><strong>Seri Açma:</strong> Yere açılan perlerin sayısal toplamı en az <strong>101</strong> olmalıdır.</li>
+                    <li><strong>Çift Açma:</strong> Elde en az <strong>5 çift</strong> varsa çift olarak açılabilir. Çift giden oyuncunun cezası x2 çarpılır.</li>
+                    <li><strong>Katlamalı Oyun:</strong> Bir oyuncu yere açtığında sonraki oyuncunun açabilmesi için bir önceki toplamdan en az 1 puan fazla açması gerekir.</li>
+                </ul>
+
+                <div class="ad-slot-wrapper" data-ad-slot="rules_mid"></div>
+
+                <h3>3. Ceza Puanları Tablosu</h3>
+                <table class="prose-table">
+                    <thead><tr><th>Durum</th><th>Ceza Puanı</th></tr></thead>
+                    <tbody>
+                        <tr><td>Elini açan oyuncunun elinde kalan taşlar</td><td>Taşların sayı değerleri toplamı</td></tr>
+                        <tr><td>Hiç el açamayan oyuncu</td><td>+202 Puan</td></tr>
+                        <tr><td>Çift gidip elini açamayan oyuncu</td><td>+404 Puan</td></tr>
+                        <tr><td>Yere işlek taş veya Okey (Joker) atmak</td><td>+101 Puan</td></tr>
+                    </tbody>
+                </table>
+
+                <h3>4. Bitiş Puanları (Ödül)</h3>
+                <ul>
+                    <li><strong>Normal Bitiş:</strong> −101 Puan</li>
+                    <li><strong>Okey (Joker) ile Bitiş:</strong> −202 Puan (Rakipler x2)</li>
+                    <li><strong>Elden Bitiş:</strong> −202 Puan (Rakipler x2)</li>
+                    <li><strong>Elden + Okey ile Bitiş:</strong> −404 Puan (Rakipler x4)</li>
+                </ul>
+            `;
+        } else if (page === 'privacy') {
+            title = 'Gizlilik & Çerez Politikası';
+            bodyHtml = `
+                <h2>Gizlilik Politikası</h2>
+                <p><strong>${brand}</strong> olarak kullanıcılarımızın gizliliğine önem veriyoruz. Bu sayfa, platformumuzu kullanırken hangi verilerin nasıl işlendiğini açıklar.</p>
+
+                <h3>1. Toplanan Veriler</h3>
+                <ul>
+                    <li><strong>Oyuncu Takma Adı &amp; Masa Verileri:</strong> Seçtiğiniz takma ad tarayıcınızda (<code>localStorage</code>) saklanır. Oluşturduğunuz masalar, skorlar ve masa sohbetleri anlık senkronizasyon için Firebase Realtime Database üzerinde geçici olarak tutulur ve 12 saat sonra otomatik temizlenir.</li>
+                    <li><strong>Çerezler ve Reklamlar:</strong> Hizmetimizi ücretsiz sunabilmek için Google AdSense ve benzeri üçüncü taraf reklam sağlayıcıları kullanabiliriz. Google, kullanıcıların bu siteye veya diğer sitelere yaptığı önceki ziyaretlere dayalı reklam sunmak için çerezler kullanabilir.</li>
+                </ul>
+
+                <h3>2. Çerez Tercihleri</h3>
+                <p>Kullanıcılar Google Reklam Ayarları üzerinden kişiselleştirilmiş reklamları devre dışı bırakabilir veya alt çubuktaki çerez tercihlerinden sadece zorunlu çerezleri seçebilir.</p>
+
+                <h3>3. İletişim</h3>
+                <p>Gizlilik ve KVKK kapsamındaki talepleriniz için bize <a href="mailto:${email}">${email}</a> adresinden ulaşabilirsiniz.</p>
+            `;
+        } else if (page === 'terms') {
+            title = 'Kullanım Koşulları';
+            bodyHtml = `
+                <h2>Kullanım Koşulları</h2>
+                <p>${brand} platformunu kullanarak aşağıdaki koşulları kabul etmiş sayılırsınız:</p>
+                <ul>
+                    <li>Platform yalnızca gerçek hayatta oynanan 101 Okey oyunlarının skor, ceza ve adisyon takibi için geliştirilmiş ücretsiz bir yardımcı araçtır. Gerçek parayla kumar veya bahis oynatılmaz.</li>
+                    <li>Masa isimlerinde ve masa içi sohbette hakaret, yasa dışı veya rahatsız edici içerik paylaşmak yasaktır. Yöneticiler kural ihlali yapan masaları önceden bildirmeksizin silebilir.</li>
+                    <li>Aktif olmayan masalar 12 saat sonunda sistem tarafından otomatik olarak temizlenir.</li>
+                </ul>
+            `;
         } else {
-            imgQr();
+            title = 'Hakkımızda & İletişim';
+            bodyHtml = `
+                <h2>${brand} Hakkında</h2>
+                <p>${brand}, arkadaş gruplarının 101 Okey oynarken kağıt-kalem ve hesap karmaşası yaşamadan, herkesin kendi telefonundan canlı olarak skorları, cezaları ve masa adisyonunu takip edebilmesi için tasarlanmıştır.</p>
+                <h3>Öne Çıkan Özellikler</h3>
+                <ul>
+                    <li>6 haneli masa kodu ve QR kod ile saniyeler içinde çoklu katılım</li>
+                    <li>Tekli ve Eşli oyun modları, otomatik x2 / x4 çarpan hesaplama</li>
+                    <li>Entegre hesap makinesi, masa adisyonu ve anlık masa sohbeti</li>
+                    <li>Mobil uygulama ve PWA uyumlu, gece/gündüz temalı modern arayüz</li>
+                </ul>
+                <h3>İletişim &amp; Sponsorluk</h3>
+                <p>Öneri, hata bildirimi veya reklam/sponsorluk iş birlikleri için: <strong><a href="mailto:${email}">${email}</a></strong></p>
+            `;
+        }
+
+        app.innerHTML = `
+            <header class="game-topbar">
+                <div class="game-topbar-left">
+                    <button type="button" class="btn-outline btn-sm" onclick="closeStaticPage()">← Geri Dön</button>
+                    <div class="room-title-text">${title}</div>
+                </div>
+                <div class="game-topbar-right">
+                    <button type="button" class="btn-outline btn-icon" onclick="toggleTheme()">${getThemeIcon()}</button>
+                </div>
+            </header>
+
+            <article class="card prose-card">
+                ${bodyHtml}
+            </article>
+
+            ${buildFooterHTML()}
+        `;
+
+        AdManager.refreshAllSlots();
+    }
+
+    function renderMaintenanceScreen() {
+        const app = $('#app');
+        app.className = 'app-shell';
+        app.innerHTML = `
+            <div class="card maintenance-card">
+                <div class="maintenance-icon">🛠️</div>
+                <h2>Bakım Çalışması</h2>
+                <p class="modal-desc" style="margin:12px 0 20px;">${escapeHtml(appConfig.site.maintenanceMessage || 'Kısa süre içinde tekrar yayındayız.')}</p>
+                <button type="button" class="btn-primary" onclick="window.location.reload()">Tekrar Dene</button>
+            </div>
+        `;
+    }
+
+    /* ============================================
+       MASTER RENDER ROUTER
+       ============================================ */
+    function renderCurrentView() {
+        renderAnnouncementBar();
+
+        if (appConfig.site && appConfig.site.maintenanceMode) {
+            renderMaintenanceScreen();
+            return;
+        }
+
+        if (localView) {
+            renderStaticPage(localView);
+            return;
+        }
+
+        if (!currentRoomId) {
+            renderLobby();
+            return;
+        }
+
+        if (state.screen === 'setup') {
+            renderSetupScreen();
+        } else {
+            renderGameScreen();
         }
     }
-    if (modal) modal.classList.add('active');
-};
 
-window.copyInviteUrlFromModal = function () {
-    if (!currentRoomId) return;
-    
-    let baseUrl = window.location.origin + window.location.pathname;
-    if (window.location.protocol === 'file:') {
-        baseUrl = 'https://mskus.github.io/okey-101/';
+    /* ============================================
+       GLOBAL EVENTS (KEYBOARD, SETTINGS, BACK BUTTON)
+       ============================================ */
+    function toggleSettingsMenu(e) {
+        if (e) e.stopPropagation();
+        const menu = $('#settings-menu');
+        if (menu) menu.classList.toggle('active');
     }
-    
-    const url = baseUrl + '?room=' + currentRoomId;
-    copyToClipboard(url);
-};
 
-window.closeInviteModal = function () {
-    const modal = $('#invite-modal');
-    if (modal) modal.classList.remove('active');
-};
+    document.addEventListener('click', () => {
+        const menu = $('#settings-menu');
+        if (menu) menu.classList.remove('active');
+    });
 
-window.sendChatMessage = function () {
-    if (!currentRoomId) return;
-    const input = $('#game-chat-input');
-    const text = input ? input.value.trim() : '';
-    if (!text) return;
-    db.ref('lobiler/' + currentRoomId + '/chat')
-        .push({
-            from: currentUser,
-            text: text.slice(0, 500),
-            ts: Date.now()
-        })
-        .then(() => {
-            if (input) input.value = '';
-        })
-        .catch((err) => showToast('Mesaj gönderilemedi: ' + err.message, 'error'));
-};
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeInviteModal();
+            closeEditModal();
+            closePasswordModal();
+            closeDeleteModal();
+            closeAdisyonPriceModal();
+            closeCustomPenaltyModal();
+            closeAllDrawers();
+        }
+        if (e.key === 'Enter') {
+            if ($('#password-modal').classList.contains('active')) confirmJoinWithPassword();
+            else if ($('#delete-modal').classList.contains('active')) confirmDeleteWithPassword();
+            else if ($('#adisyon-price-modal').classList.contains('active')) confirmAdisyonPriceEdit();
+            else if ($('#custom-penalty-modal').classList.contains('active')) confirmCustomPenalty();
+            else if ($('#edit-modal').classList.contains('active')) confirmEditScore();
+        }
+    });
 
-/* ============================================
-   BAŞLATMA
-   ============================================ */
-// Uygulamayı başlatır: temayı uygular, URL parametresinde oda varsa doğrudan o odaya girer
-function init() {
-    applySavedTheme();
+    function handleHardwareBack() {
+        const openModal = document.querySelector('.modal-overlay.active');
+        if (openModal && openModal.id !== 'force-update-modal') {
+            openModal.classList.remove('active');
+            return;
+        }
+        if (uiState.showCalc || uiState.showScoreboard || uiState.showAdisyon) {
+            closeAllDrawers();
+            return;
+        }
+        if (localView) {
+            closeStaticPage();
+            return;
+        }
+        if (currentRoomId) {
+            leaveRoom();
+        }
+    }
 
-    const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
+    /* ============================================
+       INIT & REMOTE CONFIG SUBSCRIPTION
+       ============================================ */
+    function checkMobileForceUpdate(mobileCfg) {
+        if (!MobileBridge.isNative) return;
+        const status = MobileBridge.checkForceUpdate(mobileCfg);
+        const modal = $('#force-update-modal');
+        if (status.required && modal) {
+            $('#force-update-desc').textContent = status.message;
+            const link = $('#force-update-link');
+            if (link && status.storeUrl) link.href = status.storeUrl;
+            modal.classList.add('active');
+        }
+    }
 
-    if (roomParam) {
-        db.ref('lobiler/' + roomParam).once('value').then(snap => {
-            if (snap.exists()) {
-                const meta = snap.val().meta;
-                if (meta && meta.password) {
-                    pendingJoinRoomId = roomParam;
-                    renderLobby();
-                    setTimeout(() => {
-                        $('#password-modal').classList.add('active');
-                        $('#password-modal-input').focus();
-                    }, 500);
-                } else {
-                    enterRoom(roomParam);
-                }
+    function init() {
+        MobileBridge.init();
+        applySavedTheme();
+
+        Okey101API.subscribeAppConfig((cfg) => {
+            const wasMaintenance = !!(appConfig.site && appConfig.site.maintenanceMode);
+            appConfig = cfg;
+            AdManager.applyConfig(cfg.monetization);
+            renderAnnouncementBar();
+            checkMobileForceUpdate(cfg.mobile);
+
+            const isMaintenanceNow = !!(cfg.site && cfg.site.maintenanceMode);
+            if (wasMaintenance !== isMaintenanceNow || !currentRoomId) {
+                renderCurrentView();
             } else {
-                showToast('Masa bulunamadı!', 'error');
-                renderLobby();
+                AdManager.refreshAllSlots();
             }
         });
-    } else {
-        renderLobby();
+
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        const pageParam = params.get('page');
+
+        if (pageParam && ['rules', 'privacy', 'terms', 'about'].includes(pageParam)) {
+            localView = pageParam;
+            renderCurrentView();
+        } else if (roomParam) {
+            Okey101API.resolveRoomByCodeOrId(roomParam).then((found) => {
+                if (found) {
+                    const meta = found.data && found.data.meta;
+                    const hasPass = !!(meta && (meta.hasPassword || meta.password));
+                    if (hasPass) {
+                        renderCurrentView();
+                        setTimeout(() => joinRoom(found.roomId, true), 250);
+                    } else {
+                        enterRoom(found.roomId);
+                    }
+                } else {
+                    showToast('Davet edilen masa bulunamadı veya kapatılmış.', 'error');
+                    renderCurrentView();
+                }
+            }).catch(() => renderCurrentView());
+        } else {
+            renderCurrentView();
+        }
+
+        setTimeout(() => AdManager.showConsentBannerIfNeeded(), 800);
     }
-}
 
+    /* ============================================
+       EXPOSE HANDLERS FOR INLINE HTML EVENTS
+       ============================================ */
+    global.toggleTheme = function () {
+        const next = document.body.classList.toggle('light-theme');
+        localStorage.setItem(THEME_STORAGE_KEY, next ? 'light' : 'dark');
+        applySavedTheme();
+        renderCurrentView();
+    };
+    global.toggleMute = function () {
+        localStorage.setItem(MUTE_STORAGE_KEY, isAudioMuted() ? '0' : '1');
+        renderCurrentView();
+    };
+    global.saveUserName = function (name) {
+        if (setUserName(name)) {
+            currentUser = name.trim();
+            showToast(`İsminiz "${currentUser}" olarak kaydedildi.`, 'success');
+        }
+    };
 
-window.renderRulesPage = function() {
-    const app = $('#app');
-    app.innerHTML = `
-<div class="game-header screen-enter" style="margin-bottom: 20px;">
-            <div style="display:flex; align-items:center; gap:15px;">
-                <button class="btn-outline btn-icon" onclick="closeRules()" style="width:auto; padding:8px 15px;">⬅ Geri Dön</button>
-                <h2 style="margin:0;">101 Okey Rehberi</h2>
-            </div>
-        </div>
+    global.createRoom = createRoom;
+    global.joinByRoomCode = joinByRoomCode;
+    global.setCreateRoomMode = setCreateRoomMode;
+    global.onLobbySearch = onLobbySearch;
+    global.setLobbyFilter = setLobbyFilter;
+    global.joinRoom = joinRoom;
+    global.leaveRoom = leaveRoom;
+    global.confirmJoinWithPassword = confirmJoinWithPassword;
+    global.closePasswordModal = closePasswordModal;
+    global.deleteRoom = deleteRoom;
+    global.confirmDeleteWithPassword = confirmDeleteWithPassword;
+    global.closeDeleteModal = closeDeleteModal;
 
-        <div class="card screen-enter" style="text-align:left; line-height:1.7; font-size:14px; color:var(--text);">
-            <h2 style="color:var(--primary-light); border-bottom:1px solid var(--border); padding-bottom:10px;">🎴 101 Okey Nasıl Oynanır?</h2>
-            
-            <section style="margin-top:20px;">
-                <h3 style="color:var(--accent);">1. Oyunun Amacı</h3>
-                <p>101 Okey, 106 taş ve 4 oyuncu ile oynanır. Temel amaç, elindeki taşları kurallı setler (perler) haline getirerek yere açmak veya elindeki taşları bitirerek rakiplerine ceza puanı yazdırmaktır. Oyun sonunda <strong>en az ceza puanına</strong> sahip olan oyuncu kazanır.</p>
-            </section>
+    global.setMode = setMode;
+    global.updateSetupPlayer = updateSetupPlayer;
+    global.startMatch = startMatch;
+    global.onScoreInput = onScoreInput;
+    global.togglePlayerDouble = togglePlayerDouble;
+    global.setWinner = setWinner;
+    global.setWinType = setWinType;
+    global.calculateRound = calculateRound;
+    global.performUndo = performUndo;
+    global.askCustomPenalty = askCustomPenalty;
+    global.quickAddPenalty = quickAddPenalty;
+    global.closeCustomPenaltyModal = closeCustomPenaltyModal;
+    global.confirmCustomPenalty = confirmCustomPenalty;
+    global.editHistoryEntry = editHistoryEntry;
+    global.confirmEditScore = confirmEditScore;
+    global.closeEditModal = closeEditModal;
+    global.deleteHistoryEntry = deleteHistoryEntry;
+    global.finishAndArchive = finishAndArchive;
 
-            <section style="margin-top:20px;">
-                <h3 style="color:var(--accent);">2. Taş Dağıtımı ve Başlangıç</h3>
-                <p>Dağıtıcı her oyuncuya 21 taş, kendisine ise 22 taş verir. Geri kalan taşlar yere kapalı dizilir. 22 taşı olan oyuncu taş çekmeden bir taş atarak oyunu başlatır.</p>
-            </section>
+    global.toggleScoreboard = toggleScoreboard;
+    global.toggleCalc = toggleCalc;
+    global.toggleAdisyon = toggleAdisyon;
+    global.closeAllDrawers = closeAllDrawers;
+    global.calcPress = calcPress;
+    global.calcClear = calcClear;
+    global.calcEval = calcEval;
+    global.updateAdisyonQty = updateAdisyonQty;
+    global.updateCustomTotal = updateCustomTotal;
+    global.editAdisyonPrice = editAdisyonPrice;
+    global.closeAdisyonPriceModal = closeAdisyonPriceModal;
+    global.confirmAdisyonPriceEdit = confirmAdisyonPriceEdit;
 
-            <section style="margin-top:20px;">
-                <h3 style="color:var(--accent);">3. Elin Açılması (101 Sayı Kuralı)</h3>
-                <p>Elinizi yere açabilmeniz için perlerinizin toplam değerinin <strong>en az 101</strong> olması gerekir. Eğer elinizde en az 5 çift varsa, "Çift" olarak da açabilirsiniz. Çift açtığınızda diğer oyuncuların seri per sayı zorunluluğu değişmez ancak sizin takibiniz farklılaşır.</p>
-            </section>
+    global.copyRoomLink = copyRoomLink;
+    global.copyRoomCodeFromModal = copyRoomCodeFromModal;
+    global.copyInviteUrlFromModal = copyInviteUrlFromModal;
+    global.shareRoomLink = shareRoomLink;
+    global.closeInviteModal = closeInviteModal;
+    global.sendChatMessage = sendChatMessage;
+    global.toggleSettingsMenu = toggleSettingsMenu;
+    global.openStaticPage = openStaticPage;
+    global.closeStaticPage = closeStaticPage;
+    global.handleHardwareBack = handleHardwareBack;
 
-            <section style="margin-top:20px;">
-                <h3 style="color:var(--accent);">4. Katlamalı Oyun Mantığı</h3>
-                <p>Eğer bir oyuncu yere açtıysa, bir sonraki oyuncunun açabilmesi için yerdeki en son açılan elin puanından <strong>en az 1 puan fazla</strong> toplamı olması gerekir (Örn: İlk açan 101, ikinci en az 102, üçüncü en az 103 açmalıdır).</p>
-            </section>
-
-            <section style="margin-top:20px;">
-                <h3 style="color:var(--accent);">5. Ceza Puanları (Çok Önemli!)</h3>
-                <table style="width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; background:rgba(0,0,0,0.2); border-radius:10px;">
-                    <tr style="border-bottom:1px solid var(--border);"><td style="padding:8px;"><strong>Durum</strong></td><td style="padding:8px;"><strong>Ceza Puanı</strong></td></tr>
-                    <tr><td style="padding:8px;">Elde kalan taşların toplamı</td><td style="padding:8px;">Taşların sayı değeri kadar</td></tr>
-                    <tr><td style="padding:8px;">Hiç açamayan oyuncu</td><td style="padding:8px;">202 Ceza</td></tr>
-                    <tr><td style="padding:8px;">Çift giden ama açamayan</td><td style="padding:8px;">404 Ceza</td></tr>
-                    <tr><td style="padding:8px;">Yere Okey (Joker) atmak</td><td style="padding:8px;">101 Ceza</td></tr>
-                    <tr><td style="padding:8px;">Yanlış işlek vermek</td><td style="padding:8px;">101 Ceza</td></tr>
-                </table>
-            </section>
-
-            <section style="margin-top:20px;">
-                <h3 style="color:var(--accent);">6. Bitiş ve Puanlama</h3>
-                <p>Bir oyuncu elindeki tüm taşları bitirdiğinde o el sona erer. Bitiş türüne göre puanlar şu şekilde düşülür:</p>
-                <ul style="padding-left:20px;">
-                    <li><strong>Normal Bitiş:</strong> -101 Puan</li>
-                    <li><strong>Elden Bitiş:</strong> -202 Puan (Hiç taş çekmeden/yere taş işlemeden)</li>
-                    <li><strong>Okeyle Bitiş:</strong> -202 Puan</li>
-                    <li><strong>Elden + Okeyle Bitiş:</strong> -404 Puan</li>
-                </ul>
-            </section>
-        </div>
-
-        <footer style="margin-top:20px; padding:20px; opacity:0.6; font-size:12px;">
-            💻 101 Matik Teknik Rehber - Geliştirici: Muhammed Şafak Kuş
-        </footer>
-    `;
-};
-
-// Expose all functions to window for inline onclick handlers
-window.createRoom = createRoom;
-window.joinRoom = joinRoom;
-window.leaveRoom = leaveRoom;
-window.confirmJoinWithPassword = confirmJoinWithPassword;
-window.closePasswordModal = closePasswordModal;
-window.deleteRoom = deleteRoom;
-window.confirmDeleteWithPassword = confirmDeleteWithPassword;
-window.closeDeleteModal = closeDeleteModal;
-window.saveUserName = saveUserName;
-window.editHistoryEntry = editHistoryEntry;
-window.confirmEditScore = confirmEditScore;
-window.closeEditModal = closeEditModal;
-window.deleteHistoryEntry = deleteHistoryEntry;
-window.updateAdisyonQty = updateAdisyonQty;
-window.updateCustomTotal = updateCustomTotal;
-window.editAdisyonPrice = editAdisyonPrice;
-window.closeAdisyonPriceModal = closeAdisyonPriceModal;
-window.confirmAdisyonPriceEdit = confirmAdisyonPriceEdit;
-window.copyRoomLink = copyRoomLink;
-window.calculateRound = calculateRound;
-window.addPenalty = addPenalty;
-window.askCustomPenalty = askCustomPenalty;
-window.finishAndArchive = finishAndArchive;
-window.toggleScoreboard = toggleScoreboard;
-window.toggleCalc = toggleCalc;
-window.toggleAdisyon = toggleAdisyon;
-window.calcPress = calcPress;
-window.calcClear = calcClear;
-window.calcEval = calcEval;
-window.setMode = setMode;
-window.setWinner = setWinner;
-window.setWinType = setWinType;
-window.toggleState = toggleState;
-window.toggleTheme = toggleTheme;
-window.toggleMute = toggleMute;
-
-init();
+    init();
+})(window);
