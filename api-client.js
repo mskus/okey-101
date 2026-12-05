@@ -11,6 +11,7 @@
     };
 
     const ROOM_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+    const EMPTY_ROOM_TIMEOUT_MS = 15 * 60 * 1000;
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     const DEFAULT_ADISYON_ITEMS = [
@@ -271,9 +272,27 @@
         }
     }
 
+    function isRoomExpired(roomData, nowMs) {
+        const now = nowMs || Date.now();
+        const meta = roomData && roomData.meta;
+        if (!meta) return false;
+        const created = Number(meta.createdAt) || 0;
+        if (created && now - created > ROOM_MAX_AGE_MS) return true;
+
+        const onlineCount = roomData.onlineUsers ? Object.keys(roomData.onlineUsers).length : 0;
+        if (onlineCount === 0) {
+            const lastActive = Number(meta.lastActiveAt) || created;
+            if (lastActive && now - lastActive >= EMPTY_ROOM_TIMEOUT_MS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     const Okey101API = {
         FIREBASE_CONFIG,
         ROOM_MAX_AGE_MS,
+        EMPTY_ROOM_TIMEOUT_MS,
         DEFAULT_ADISYON_ITEMS,
         DEFAULT_MONETIZATION_CONFIG,
         DEFAULT_SITE_CONFIG,
@@ -289,6 +308,7 @@
         deepMerge,
         sha256Hex,
         isSafeUrl,
+        isRoomExpired,
 
         async createRoom({ name, password, mode, createdBy }) {
             const db = getDb();
@@ -302,6 +322,7 @@
 
             const trimmedPass = password ? String(password).trim() : '';
             const passwordHash = trimmedPass ? await sha256Hex(`room:${roomId}:${trimmedPass}`) : null;
+            const now = Date.now();
 
             const roomData = {
                 meta: {
@@ -310,7 +331,8 @@
                     mode: initialState.mode,
                     hasPassword: !!passwordHash,
                     passwordHash: passwordHash,
-                    createdAt: Date.now(),
+                    createdAt: now,
+                    lastActiveAt: now,
                     createdBy: createdBy || 'Misafir'
                 },
                 state: initialState

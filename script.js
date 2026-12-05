@@ -369,9 +369,15 @@
         updateOnlineCounters();
     });
 
+    let roomLastActiveRef = null;
+
     function attachRoomPresence(roomId) {
         detachRoomPresence();
         roomPresenceRef = db.ref('lobiler/' + roomId + '/onlineUsers');
+        roomLastActiveRef = db.ref('lobiler/' + roomId + '/meta/lastActiveAt');
+        roomLastActiveRef.set(firebase.database.ServerValue.TIMESTAMP).catch(() => {});
+        roomLastActiveRef.onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+
         currentRoomConnRef = roomPresenceRef.push();
         currentRoomConnRef.onDisconnect().remove();
         currentRoomConnRef.set({
@@ -389,6 +395,11 @@
     }
 
     function detachRoomPresence() {
+        if (roomLastActiveRef) {
+            roomLastActiveRef.set(firebase.database.ServerValue.TIMESTAMP).catch(() => {});
+            roomLastActiveRef.onDisconnect().cancel();
+            roomLastActiveRef = null;
+        }
         if (currentRoomConnRef) {
             currentRoomConnRef.onDisconnect().cancel();
             currentRoomConnRef.remove().catch(() => {});
@@ -1471,6 +1482,26 @@
         paintRoomList();
     }
 
+    let lobbyCleanupTimer = null;
+
+    function pruneExpiredCachedRooms() {
+        const now = Date.now();
+        const stillActive = [];
+        let removedAny = false;
+        cachedRooms.forEach((room) => {
+            if (Okey101API.isRoomExpired(room, now)) {
+                Okey101API.deleteRoom(room.id).catch(() => {});
+                removedAny = true;
+            } else {
+                stillActive.push(room);
+            }
+        });
+        if (removedAny) {
+            cachedRooms = stillActive;
+            paintRoomList();
+        }
+    }
+
     function loadRoomList() {
         detachLobbyList();
         lobbyListRef = db.ref('lobiler');
@@ -1480,8 +1511,7 @@
             const list = [];
 
             Object.entries(rooms).forEach(([id, data]) => {
-                const created = data && data.meta && data.meta.createdAt;
-                if (created && now - created > Okey101API.ROOM_MAX_AGE_MS) {
+                if (Okey101API.isRoomExpired(data, now)) {
                     Okey101API.deleteRoom(id).catch(() => {});
                     return;
                 }
@@ -1492,6 +1522,9 @@
             cachedRooms = list;
             paintRoomList();
         });
+
+        if (lobbyCleanupTimer) clearInterval(lobbyCleanupTimer);
+        lobbyCleanupTimer = setInterval(pruneExpiredCachedRooms, 60000);
     }
 
     function paintRoomList() {
@@ -1827,6 +1860,7 @@
         const winType = state.currentRound.winType;
         const clsA = state.mode === 'team' ? 'team-a-tint' : '';
         const clsB = state.mode === 'team' ? 'team-b-tint' : '';
+        const hasWinner = winner === '0' || winner === '1' || winner === '2' || winner === '3';
 
         return `
             <div class="section-label">1. Kim Bitti?</div>
@@ -1836,21 +1870,16 @@
                 <button type="button" class="btn-select ${clsB} ${winner === '2' ? 'active' : ''}" onclick="setWinner('2')">${escapeHtml(getPlayerName(2))}</button>
                 <button type="button" class="btn-select ${clsB} ${winner === '3' ? 'active' : ''}" onclick="setWinner('3')">${escapeHtml(getPlayerName(3))}</button>
             </div>
-            <button type="button" class="btn-select btn-block ${winner === '-1' ? 'active' : ''}" onclick="setWinner('-1')">Biten Yok (Taş Bitti)</button>
 
-            ${winner === '-1' ? `
-                <div class="round-submit-row">
-                    <button type="button" class="btn-primary btn-block" onclick="calculateRound()">Biten Yok — Eli Hesapla</button>
-                </div>
-            ` : `
-                <div class="section-label" style="margin-top:14px;">2. Nasıl Bitti? (Seçince Hesaplanır)</div>
+            <div style="${hasWinner ? '' : 'opacity:0.45; pointer-events:none;'}">
+                <div class="section-label" style="margin-top:14px;">2. Nasıl Bitti? ${hasWinner ? '(Seçince Hesaplanır)' : '(Önce biten oyuncuyu seçin)'}</div>
                 <div class="win-type-grid">
                     <button type="button" class="btn-select ${winType === 'normal' ? 'active' : ''}" onclick="setWinType('normal')">Normal (−101)</button>
                     <button type="button" class="btn-select ${winType === 'joker' ? 'active' : ''}" onclick="setWinType('joker')">Joker (−202)</button>
                     <button type="button" class="btn-select ${winType === 'elden' ? 'active' : ''}" onclick="setWinType('elden')">Elden (−202)</button>
                     <button type="button" class="btn-select ${winType === 'elden_joker' ? 'active' : ''}" onclick="setWinType('elden_joker')">Elden+Jkr (−404)</button>
                 </div>
-            `}
+            </div>
         `;
     }
 

@@ -61,23 +61,38 @@
     /* ============================================
        AUTHENTICATION
        ============================================ */
+    function getSafeFirebaseAuth() {
+        try {
+            if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
+                return firebase.auth();
+            }
+        } catch (_) {}
+        return null;
+    }
+
     async function init() {
         const isLight = localStorage.getItem('okey_theme') === 'light';
         document.body.classList.toggle('light-theme', isLight);
 
         // If Firebase Auth session is already active, use it directly
-        if (firebase.auth && firebase.auth().currentUser) {
+        const fbAuth = getSafeFirebaseAuth();
+        if (fbAuth && fbAuth.currentUser) {
             isAuthenticated = true;
             startAdminSession();
             return;
         }
 
         try {
-            const snap = await db.ref('config/adminAuth/passwordHash').once('value');
-            storedPasswordHash = snap.val();
-        } catch (_) {
-            // If database.rules.json blocks reading config/adminAuth, default to Firebase Auth login!
-            authMode = 'firebase';
+            const snap = await Promise.race([
+                db.ref('config/adminAuth/passwordHash').once('value'),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000))
+            ]);
+            storedPasswordHash = snap ? snap.val() : null;
+        } catch (err) {
+            if (err && err.message !== 'timeout' && fbAuth) {
+                // If database.rules.json blocks reading config/adminAuth, default to Firebase Auth login
+                authMode = 'firebase';
+            }
         }
 
         const savedSession = sessionStorage.getItem(SESSION_KEY);
@@ -114,7 +129,7 @@
 
                     ${authMode === 'firebase' ? `
                         <p class="modal-desc" style="margin-bottom:12px;">
-                            <code>database.rules.json</code> aktif edildiğinde Firebase Email/Şifre hesabınızla sunucu doğrulamalı giriş yapın.
+                            <code>database.rules.json</code> aktif edildiğinde ve <code>api-client.js</code> içine Firebase <code>apiKey</code> eklendiğinde Email/Şifre ile giriş yapın.
                         </p>
                         <div class="form-stack">
                             <input type="text" id="admin-fb-email" placeholder="Admin E-posta" autocomplete="username" onkeydown="if(event.key==='Enter')submitFirebaseLogin()">
@@ -124,7 +139,7 @@
                         </div>
                     ` : isFirstSetup ? `
                         <p class="modal-desc" style="margin-bottom:14px;">
-                            Henüz bir yönetici şifresi tanımlanmamış. En az 8 karakterli güçlü bir şifre oluşturun. Üretim güvenliği için <code>database.rules.json</code> dosyasını da Firebase'e yüklemeniz önerilir.
+                            Henüz bir yönetici şifresi tanımlanmamış. En az 8 karakterli güçlü bir şifre oluşturun.
                         </p>
                         <div class="form-stack">
                             <input type="password" id="admin-pass-1" placeholder="Yeni yönetici şifresi (min 8 karakter)" onkeydown="if(event.key==='Enter')submitFirstSetup()">
@@ -167,6 +182,11 @@
 
     async function submitFirebaseLogin() {
         if (checkLockout()) return;
+        const fbAuth = getSafeFirebaseAuth();
+        if (!fbAuth) {
+            showToast('Firebase Auth için api-client.js dosyasına Firebase apiKey eklenmelidir.', 'error');
+            return;
+        }
         const email = ($('#admin-fb-email').value || '').trim();
         const pass = ($('#admin-fb-pass').value || '').trim();
         if (!email || !pass) {
@@ -174,7 +194,7 @@
             return;
         }
         try {
-            await firebase.auth().signInWithEmailAndPassword(email, pass);
+            await fbAuth.signInWithEmailAndPassword(email, pass);
             failedAttempts = 0;
             isAuthenticated = true;
             showToast('Firebase Auth ile giriş yapıldı!', 'success');
@@ -227,8 +247,9 @@
 
     function logoutAdmin() {
         sessionStorage.removeItem(SESSION_KEY);
-        if (firebase.auth && firebase.auth().currentUser) {
-            firebase.auth().signOut().catch(() => {});
+        const fbAuth = getSafeFirebaseAuth();
+        if (fbAuth && fbAuth.currentUser) {
+            fbAuth.signOut().catch(() => {});
         }
         isAuthenticated = false;
         renderAuthScreen();
@@ -755,7 +776,7 @@
             const time = meta.createdAt ? new Date(meta.createdAt).toLocaleString('tr-TR') : '-';
             return `
                 <tr>
-                    <td><strong>${escapeHtml(meta.name || 'İsimsiz')}</strong> ${meta.password ? '🔒' : ''}</td>
+                    <td><strong>${escapeHtml(meta.name || 'İsimsiz')}</strong> ${(meta.hasPassword || meta.password) ? '🔒' : ''}</td>
                     <td style="font-family:var(--font-mono);">${escapeHtml(meta.code || '-')}</td>
                     <td>${escapeHtml(meta.createdBy || '-')}</td>
                     <td>${status}</td>
@@ -772,7 +793,7 @@
             <section class="card">
                 <div class="card-header">
                     <h2 class="card-title">🃏 Aktif Masalar (${liveStats.rooms.length})</h2>
-                    <button type="button" class="btn-outline btn-sm" onclick="cleanupOldRooms()">🧹 12 Saatten Eskileri Temizle</button>
+                    <button type="button" class="btn-outline btn-sm" onclick="cleanupOldRooms()">🧹 Boş (15 dk) &amp; Eski Masaları Temizle</button>
                 </div>
                 <div class="table-wrap">
                     <table class="admin-table">
@@ -806,13 +827,12 @@
         const now = Date.now();
         let count = 0;
         for (const r of liveStats.rooms) {
-            const created = r.meta && r.meta.createdAt;
-            if (created && now - created > Okey101API.ROOM_MAX_AGE_MS) {
+            if (Okey101API.isRoomExpired(r, now)) {
                 await Okey101API.deleteRoom(r.id);
                 count++;
             }
         }
-        showToast(`${count} eski masa temizlendi.`, 'info');
+        showToast(`${count} boş/eski masa temizlendi.`, 'info');
     }
 
     function buildSiteTab() {
