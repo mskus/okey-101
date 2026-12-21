@@ -32,15 +32,15 @@
             autoAds: false
         },
         admob: {
-            enabled: false,
+            enabled: true,
             testMode: true,
-            androidAppId: '',
+            androidAppId: 'ca-app-pub-3940256099942544~3347511713',
             iosAppId: '',
-            androidBannerId: '',
+            androidBannerId: 'ca-app-pub-3940256099942544/6300978111',
             iosBannerId: '',
-            androidInterstitialId: '',
+            androidInterstitialId: 'ca-app-pub-3940256099942544/1033173712',
             iosInterstitialId: '',
-            androidRewardedId: '',
+            androidRewardedId: 'ca-app-pub-3940256099942544/5224354917',
             iosRewardedId: '',
             interstitialEveryRounds: 4
         },

@@ -6,7 +6,7 @@
 (function (global) {
     'use strict';
 
-    const APP_VERSION = '2.0.0';
+    const APP_VERSION = '2.1.0';
     let wakeLockSentinel = null;
 
     function detectPlatform() {
@@ -210,21 +210,27 @@
                 if (capPlugins && capPlugins.AdMob) {
                     await this.ensureInitialized();
                     this.bannerVisible = true;
+                    document.body.classList.add('admob-banner-active');
                     capPlugins.AdMob.showBanner({
                         adId: adId,
                         adSize: 'ADAPTIVE_BANNER',
                         position: position === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER',
                         margin: 0,
                         isTesting: !!this.config.testMode
-                    }).catch(() => { this.bannerVisible = false; });
+                    }).catch(() => {
+                        this.bannerVisible = false;
+                        document.body.classList.remove('admob-banner-active');
+                    });
                     return true;
                 }
                 this.bannerVisible = true;
+                document.body.classList.add('admob-banner-active');
                 return postNativeMessage('admob:showBanner', { adId, position: position || 'bottom' });
             },
             hideBanner() {
                 if (!isNativeApp) return false;
                 this.bannerVisible = false;
+                document.body.classList.remove('admob-banner-active');
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 if (capPlugins && capPlugins.AdMob) {
                     capPlugins.AdMob.hideBanner().catch(() => {});

@@ -1863,3 +1863,23 @@ button:active, .btn-link:active {
     border-bottom: 1px solid var(--border);
     flex-wrap: wrap;
 }
+
+/* ============================================================
+   ANDROID ADMOB BANNER SAFE-SPACING (Google Play Policy)
+   Prevents native bottom AdMob banner from overlapping UI
+   ============================================================ */
+body.admob-banner-active {
+    --admob-banner-h: 62px;
+}
+
+body.admob-banner-active .app-shell {
+    padding-bottom: calc(var(--drawer-bar-h) + var(--safe-bottom) + var(--admob-banner-h, 62px) + 28px);
+}
+
+body.admob-banner-active .drawer-bar {
+    bottom: var(--admob-banner-h, 62px);
+}
+
+body.admob-banner-active .bottom-drawer {
+    bottom: calc(var(--drawer-bar-h) + var(--safe-bottom) + var(--admob-banner-h, 62px));
+}
