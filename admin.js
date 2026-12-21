@@ -1008,11 +1008,28 @@
 
             <section class="card">
                 <div class="card-header">
+                    <h2 class="card-title">🔗 Dev Studio Hub Entegrasyonu (okey-101)</h2>
+                </div>
+                <p class="modal-desc" style="margin-bottom:12px;">
+                    Hub adresi: <code>https://studio.msafakkus.workers.dev</code> · Paket: <code>com.okey101.matik</code>. API anahtarını koda düz metin yazmadan buradan (veya mobil derlemede <code>.env</code> / <code>android/studiohub.properties</code> üzerinden) tanımlayabilirsiniz.
+                </p>
+                <div class="field-group">
+                    <label>X-Project-Key</label>
+                    <input type="password" id="hub-project-key" value="${escapeHtml((configState.studioHub && configState.studioHub.projectKey) || '')}" placeholder="pk_live_...">
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn-primary" onclick="saveStudioHubConfig()">💾 Hub Anahtarını Kaydet</button>
+                    <button type="button" class="btn-outline" onclick="testStudioHubHandshake()">🧪 Handshake Testi Yap</button>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
                     <h2 class="card-title">🔐 Yönetici Şifresini Değiştir</h2>
                 </div>
                 <div class="admin-grid-2">
                     <div class="field-group">
-                        <label>Yeni Şifre (En az 6 karakter)</label>
+                        <label>Yeni Şifre (En az 8 karakter)</label>
                         <input type="password" id="new-admin-pass-1" placeholder="Yeni şifre">
                     </div>
                     <div class="field-group">
@@ -1023,6 +1040,43 @@
                 <button type="button" class="btn-secondary" onclick="changeAdminPassword()">Şifreyi Güncelle</button>
             </section>
         `;
+    }
+
+    async function saveStudioHubConfig() {
+        const key = ($('#hub-project-key').value || '').trim();
+        const hub = {
+            enabled: true,
+            baseUrl: 'https://studio.msafakkus.workers.dev',
+            projectSlug: 'okey-101',
+            projectKey: key
+        };
+        configState.studioHub = hub;
+        try {
+            await db.ref('config/studioHub').set(hub);
+            if (global.StudioHubClient && key) {
+                global.StudioHubClient.configureKey(key);
+            }
+            showToast('Dev Studio Hub anahtarı kaydedildi!', 'success');
+        } catch (err) {
+            showToast('Kaydedilemedi: ' + err.message, 'error');
+        }
+    }
+
+    async function testStudioHubHandshake() {
+        const key = ($('#hub-project-key').value || '').trim();
+        if (!key) {
+            showToast('Önce geçerli X-Project-Key girin.', 'error');
+            return;
+        }
+        if (global.StudioHubClient) {
+            global.StudioHubClient.configureKey(key);
+            const res = await global.StudioHubClient.handshake(true);
+            if (res && res.ok) {
+                showToast(`Handshake başarılı! (HTTP ${res.status || 200})`, 'success');
+            } else {
+                showToast(`Handshake başarısız: HTTP ${res.status || res.error || 'hata'}`, 'error');
+            }
+        }
     }
 
     async function saveSiteConfig() {
@@ -1082,6 +1136,8 @@
     global.adminDeleteRoom = adminDeleteRoom;
     global.cleanupOldRooms = cleanupOldRooms;
     global.saveSiteConfig = saveSiteConfig;
+    global.saveStudioHubConfig = saveStudioHubConfig;
+    global.testStudioHubHandshake = testStudioHubHandshake;
     global.changeAdminPassword = changeAdminPassword;
 
     init();

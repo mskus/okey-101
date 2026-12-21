@@ -258,11 +258,33 @@
         </div>
     </div>
 
+    <!-- Dev Studio Hub Feedback / Bug Report Modal -->
+    <div id="feedback-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" onclick="if(event.target===this)closeFeedbackModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 id="feedback-modal-title">Hata Bildir / Geri Bildirim Gönder</h3>
+            <p class="modal-desc">Karşılaştığınız bir hatayı veya önerinizi doğrudan geliştirici ekibine iletin.</p>
+            <div class="form-stack">
+                <select id="feedback-type" aria-label="Bildirim Türü">
+                    <option value="feedback">💡 Geri Bildirim / Öneri</option>
+                    <option value="bug_report">🐞 Hata Bildirimi</option>
+                </select>
+                <input type="text" id="feedback-email" inputmode="email" maxlength="120" placeholder="İletişim e-postanız (Opsiyonel)">
+                <textarea id="feedback-message" rows="4" maxlength="1500" placeholder="Mesajınızı buraya yazın..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-outline" onclick="closeFeedbackModal()">İptal</button>
+                <button type="button" class="btn-primary" id="feedback-submit-btn" onclick="submitFeedbackForm()">Gönder</button>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="mobile-bridge.js?v=3.2"></script>
-    <script src="api-client.js?v=3.2"></script>
-    <script src="ads.js?v=3.2"></script>
-    <script src="script.js?v=3.2"></script>
+    <script src="mobile-bridge.js?v=3.3"></script>
+    <script src="studio-hub.env.js" onerror="window.__STUDIO_HUB_ENV__=window.__STUDIO_HUB_ENV__||{};"></script>
+    <script src="studio-hub.js?v=3.3"></script>
+    <script src="api-client.js?v=3.3"></script>
+    <script src="ads.js?v=3.3"></script>
+    <script src="script.js?v=3.3"></script>
 
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {

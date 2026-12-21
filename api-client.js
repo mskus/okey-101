@@ -129,6 +129,13 @@
         bingVerify: ''
     };
 
+    const DEFAULT_STUDIO_HUB_CONFIG = {
+        enabled: true,
+        baseUrl: 'https://studio.msafakkus.workers.dev',
+        projectSlug: 'okey-101',
+        projectKey: ''
+    };
+
     function deepMerge(target, source) {
         const out = Array.isArray(target) ? target.slice() : Object.assign({}, target);
         if (!source || typeof source !== 'object') return out;
@@ -307,6 +314,7 @@
         DEFAULT_SITE_CONFIG,
         DEFAULT_MOBILE_CONFIG,
         DEFAULT_SEO_CONFIG,
+        DEFAULT_STUDIO_HUB_CONFIG,
 
         getDb,
         generateId,
@@ -427,7 +435,8 @@
                     monetization: deepMerge(DEFAULT_MONETIZATION_CONFIG, val.monetization),
                     site: deepMerge(DEFAULT_SITE_CONFIG, val.site),
                     mobile: deepMerge(DEFAULT_MOBILE_CONFIG, val.mobile),
-                    seo: deepMerge(DEFAULT_SEO_CONFIG, val.seo)
+                    seo: deepMerge(DEFAULT_SEO_CONFIG, val.seo),
+                    studioHub: deepMerge(DEFAULT_STUDIO_HUB_CONFIG, val.studioHub)
                 };
                 try {
                     localStorage.setItem('okey_cached_config', JSON.stringify(merged));
@@ -438,6 +447,7 @@
                     const cached = JSON.parse(localStorage.getItem('okey_cached_config') || 'null');
                     if (cached) {
                         if (!cached.seo) cached.seo = deepMerge(DEFAULT_SEO_CONFIG, {});
+                        if (!cached.studioHub) cached.studioHub = deepMerge(DEFAULT_STUDIO_HUB_CONFIG, {});
                         return cached;
                     }
                 } catch (_) {}
@@ -445,7 +455,8 @@
                     monetization: deepMerge(DEFAULT_MONETIZATION_CONFIG, {}),
                     site: deepMerge(DEFAULT_SITE_CONFIG, {}),
                     mobile: deepMerge(DEFAULT_MOBILE_CONFIG, {}),
-                    seo: deepMerge(DEFAULT_SEO_CONFIG, {})
+                    seo: deepMerge(DEFAULT_SEO_CONFIG, {}),
+                    studioHub: deepMerge(DEFAULT_STUDIO_HUB_CONFIG, {})
                 };
             }
         },
@@ -459,7 +470,8 @@
                     monetization: deepMerge(DEFAULT_MONETIZATION_CONFIG, val.monetization),
                     site: deepMerge(DEFAULT_SITE_CONFIG, val.site),
                     mobile: deepMerge(DEFAULT_MOBILE_CONFIG, val.mobile),
-                    seo: deepMerge(DEFAULT_SEO_CONFIG, val.seo)
+                    seo: deepMerge(DEFAULT_SEO_CONFIG, val.seo),
+                    studioHub: deepMerge(DEFAULT_STUDIO_HUB_CONFIG, val.studioHub)
                 };
                 try {
                     localStorage.setItem('okey_cached_config', JSON.stringify(merged));

@@ -1283,9 +1283,38 @@
     /* ============================================
        RENDERING: SHARED COMPONENTS
        ============================================ */
+    let studioHubConfig = null;
+
+    function getOfficialLinks() {
+        if (global.StudioHubClient && typeof global.StudioHubClient.getLinks === 'function') {
+            return global.StudioHubClient.getLinks();
+        }
+        return {
+            privacy_policy: 'https://studio.msafakkus.workers.dev/projects/okey-101/privacy-policy',
+            terms: 'https://studio.msafakkus.workers.dev/projects/okey-101/terms',
+            account_deletion: 'https://studio.msafakkus.workers.dev/projects/okey-101/delete-account',
+            download_hub: 'https://studio.msafakkus.workers.dev/projects/okey-101/download'
+        };
+    }
+
     function renderAnnouncementBar() {
         const bar = $('#announcement-bar');
         if (!bar) return;
+
+        // 1. Check Dev Studio Hub announcement first
+        const hubAnn = studioHubConfig && studioHubConfig.announcement;
+        if (hubAnn && hubAnn.active && (hubAnn.title || hubAnn.body)) {
+            const text = [hubAnn.title, hubAnn.body].filter(Boolean).join(' — ');
+            const safeLink = Okey101API.isSafeUrl(hubAnn.url) ? hubAnn.url.trim() : '';
+            bar.hidden = false;
+            bar.innerHTML = `
+                <span>${escapeHtml(text)}</span>
+                ${safeLink ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">Detaylar →</a>` : ''}
+            `;
+            return;
+        }
+
+        // 2. Fallback to Firebase site announcement
         const site = appConfig.site || {};
         if (site.announcementEnabled && site.announcementText) {
             const safeLink = Okey101API.isSafeUrl(site.announcementUrl) ? site.announcementUrl.trim() : '';
@@ -1304,6 +1333,7 @@
         const brand = escapeHtml(appConfig.site.brandName || '101 Matik');
         const year = new Date().getFullYear();
         const isWeb = !MobileBridge.isNative;
+        const links = getOfficialLinks();
         return `
             <footer class="site-footer">
                 <div class="live-pill">
@@ -1314,9 +1344,12 @@
                 </div>
                 <nav class="footer-links" aria-label="Alt Menü">
                     ${isWeb ? '<a href="kurallar.html">101 Kuralları</a>' : '<button type="button" onclick="openStaticPage(\'rules\')">101 Kuralları</button>'}
-                    ${isWeb ? '<a href="gizlilik.html">Gizlilik Politikası</a>' : '<button type="button" onclick="openStaticPage(\'privacy\')">Gizlilik Politikası</button>'}
-                    <button type="button" onclick="openStaticPage('terms')">Kullanım Koşulları</button>
-                    <button type="button" onclick="openStaticPage('about')">Hakkımızda &amp; İletişim</button>
+                    <a href="${escapeHtml(links.privacy_policy)}" target="_blank" rel="noopener noreferrer">Gizlilik Politikası</a>
+                    <a href="${escapeHtml(links.terms)}" target="_blank" rel="noopener noreferrer">Kullanım Şartları</a>
+                    <a href="${escapeHtml(links.account_deletion)}" target="_blank" rel="noopener noreferrer">Hesap &amp; Veri Silme</a>
+                    <a href="${escapeHtml(links.download_hub)}" target="_blank" rel="noopener noreferrer">İndirme Merkezi</a>
+                    <button type="button" onclick="openFeedbackModal('feedback')">Hata Bildir / Geri Bildirim</button>
+                    <button type="button" onclick="openStaticPage('about')">Ayarlar &amp; Hakkında</button>
                 </nav>
                 <div>© ${year} ${brand} · v${MobileBridge.version}</div>
             </footer>
@@ -1917,6 +1950,8 @@
                                 <button type="button" class="menu-item" onclick="toggleTheme()">${getThemeIcon()} Tema Değiştir</button>
                                 <button type="button" class="menu-item" onclick="toggleMute()">${getMuteIcon()} Ses Aç/Kapa</button>
                                 <button type="button" class="menu-item" onclick="openStaticPage('rules')">📜 101 Kuralları</button>
+                                <button type="button" class="menu-item" onclick="openStaticPage('about')">ℹ️ Ayarlar &amp; Hakkında</button>
+                                <button type="button" class="menu-item" onclick="openFeedbackModal('bug_report')">🐞 Hata Bildir / Geri Bildirim</button>
                                 <div class="menu-divider"></div>
                                 <button type="button" class="menu-item danger" onclick="leaveRoom()">🚪 Masadan Ayrıl</button>
                             </div>
@@ -2165,19 +2200,29 @@
                 </ul>
             `;
         } else {
-            title = 'Hakkımızda & İletişim';
+            const links = getOfficialLinks();
+            title = 'Ayarlar & Hakkında';
             bodyHtml = `
-                <h2>${brand} Hakkında</h2>
+                <h2>${brand} Hakkında (v${MobileBridge.version})</h2>
                 <p>${brand}, arkadaş gruplarının 101 Okey oynarken kağıt-kalem ve hesap karmaşası yaşamadan, herkesin kendi telefonundan canlı olarak skorları, cezaları ve masa adisyonunu takip edebilmesi için tasarlanmıştır.</p>
-                <h3>Öne Çıkan Özellikler</h3>
+
+                <h3>Geri Bildirim &amp; Destek</h3>
+                <p>Karşılaştığınız bir hatayı bildirmek veya yeni özellik önermek için doğrudan uygulama içi formu kullanabilirsiniz:</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 18px;">
+                    <button type="button" class="btn-primary btn-sm" onclick="openFeedbackModal('feedback')">💡 Geri Bildirim Gönder</button>
+                    <button type="button" class="btn-danger-soft btn-sm" onclick="openFeedbackModal('bug_report')">🐞 Hata Bildir</button>
+                </div>
+
+                <h3>Resmi Yasal Bağlantılar &amp; İndirme Merkezi</h3>
                 <ul>
-                    <li>6 haneli masa kodu ve QR kod ile saniyeler içinde çoklu katılım</li>
-                    <li>Tekli ve Eşli oyun modları, otomatik x2 / x4 çarpan hesaplama</li>
-                    <li>Entegre hesap makinesi, masa adisyonu ve anlık masa sohbeti</li>
-                    <li>Mobil uygulama ve PWA uyumlu, gece/gündüz temalı modern arayüz</li>
+                    <li><a class="link-inline" href="${escapeHtml(links.privacy_policy)}" target="_blank" rel="noopener noreferrer">🔒 Gizlilik Politikası (Resmi)</a></li>
+                    <li><a class="link-inline" href="${escapeHtml(links.terms)}" target="_blank" rel="noopener noreferrer">📄 Kullanım Şartları</a></li>
+                    <li><a class="link-inline" href="${escapeHtml(links.account_deletion)}" target="_blank" rel="noopener noreferrer">🗑️ Hesap ve Veri Silme Talebi</a></li>
+                    <li><a class="link-inline" href="${escapeHtml(links.download_hub)}" target="_blank" rel="noopener noreferrer">⬇️ Resmi İndirme &amp; Sürüm Notları</a></li>
                 </ul>
-                <h3>İletişim &amp; Sponsorluk</h3>
-                <p>Öneri, hata bildirimi veya reklam/sponsorluk iş birlikleri için: <strong><a href="mailto:${email}">${email}</a></strong></p>
+
+                <h3>İletişim</h3>
+                <p>E-posta: <strong><a class="link-inline" href="mailto:${email}">${email}</a></strong></p>
             `;
         }
 
@@ -2202,6 +2247,19 @@
         AdManager.refreshAllSlots();
     }
 
+    function isMaintenanceActive() {
+        const hubMaint = studioHubConfig && studioHubConfig.maintenance && studioHubConfig.maintenance.active;
+        const siteMaint = appConfig.site && appConfig.site.maintenanceMode;
+        return !!(hubMaint || siteMaint);
+    }
+
+    function getMaintenanceMessage() {
+        if (studioHubConfig && studioHubConfig.maintenance && studioHubConfig.maintenance.active && studioHubConfig.maintenance.message) {
+            return studioHubConfig.maintenance.message;
+        }
+        return (appConfig.site && appConfig.site.maintenanceMessage) || 'Kısa süre içinde tekrar yayındayız.';
+    }
+
     function renderMaintenanceScreen() {
         const app = $('#app');
         app.className = 'app-shell';
@@ -2209,7 +2267,7 @@
             <div class="card maintenance-card">
                 <div class="maintenance-icon">🛠️</div>
                 <h2>Bakım Çalışması</h2>
-                <p class="modal-desc" style="margin:12px 0 20px;">${escapeHtml(appConfig.site.maintenanceMessage || 'Kısa süre içinde tekrar yayındayız.')}</p>
+                <p class="modal-desc" style="margin:12px 0 20px;">${escapeHtml(getMaintenanceMessage())}</p>
                 <button type="button" class="btn-primary" onclick="window.location.reload()">Tekrar Dene</button>
             </div>
         `;
@@ -2221,7 +2279,7 @@
     function renderCurrentView() {
         renderAnnouncementBar();
 
-        if (appConfig.site && appConfig.site.maintenanceMode) {
+        if (isMaintenanceActive()) {
             renderMaintenanceScreen();
             return;
         }
@@ -2327,20 +2385,116 @@
         gtag('config', clean);
     }
 
+    function applyStudioHubConfig(hubCfg) {
+        if (!hubCfg) return;
+        const wasMaintenance = isMaintenanceActive();
+        studioHubConfig = hubCfg;
+        renderAnnouncementBar();
+
+        // Force Update from Dev Studio Hub
+        const v = hubCfg.version || {};
+        if (v.must_update || v.force_update) {
+            const modal = $('#force-update-modal');
+            if (modal) {
+                const desc = $('#force-update-desc');
+                const link = $('#force-update-link');
+                if (desc) {
+                    desc.textContent = v.release_notes || `Yeni sürüm (${v.latest_name || v.latest_code}) mevcut. Devam etmek için lütfen güncelleyin.`;
+                }
+                if (link) {
+                    const dl = Okey101API.isSafeUrl(v.download_url) ? v.download_url : getOfficialLinks().download_hub;
+                    link.href = dl;
+                }
+                modal.classList.add('active');
+            }
+        }
+
+        // Respect Studio Hub ads_enabled feature flag if explicitly set to false
+        if (hubCfg.feature_flags && hubCfg.feature_flags.ads_enabled === false && global.MobileBridge) {
+            global.MobileBridge.ads.hideBanner();
+        }
+
+        if (wasMaintenance !== isMaintenanceActive() || !currentRoomId) {
+            renderCurrentView();
+        }
+    }
+
+    function openFeedbackModal(defaultType) {
+        const modal = $('#feedback-modal');
+        const typeEl = $('#feedback-type');
+        const msgEl = $('#feedback-message');
+        if (typeEl) typeEl.value = defaultType === 'bug_report' ? 'bug_report' : 'feedback';
+        if (msgEl) msgEl.value = '';
+        if (modal) modal.classList.add('active');
+        if (msgEl) msgEl.focus();
+    }
+
+    function closeFeedbackModal() {
+        const modal = $('#feedback-modal');
+        if (modal) modal.classList.remove('active');
+    }
+
+    async function submitFeedbackForm() {
+        const typeEl = $('#feedback-type');
+        const emailEl = $('#feedback-email');
+        const msgEl = $('#feedback-message');
+        const btn = $('#feedback-submit-btn');
+
+        const message = msgEl ? msgEl.value.trim() : '';
+        if (message.length < 5) {
+            showToast('Lütfen en az 5 karakterlik bir mesaj yazın.', 'error');
+            if (msgEl) msgEl.focus();
+            return;
+        }
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Gönderiliyor...';
+        }
+        try {
+            const result = await StudioHubClient.sendFeedback({
+                submission_type: typeEl ? typeEl.value : 'feedback',
+                contact_email: emailEl ? emailEl.value.trim() : '',
+                message: message
+            });
+            if (result && result.ok) {
+                showToast('Geri bildiriminiz iletildi, teşekkürler!', 'success');
+                closeFeedbackModal();
+            } else {
+                showToast('Gönderilemedi. Lütfen tekrar deneyin.', 'error');
+            }
+        } catch (_) {
+            showToast('Bağlantı hatası. Lütfen daha sonra tekrar deneyin.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Gönder';
+            }
+        }
+    }
+
     function init() {
         MobileBridge.init();
         applySavedTheme();
 
+        if (global.StudioHubClient) {
+            global.StudioHubClient.init();
+            global.StudioHubClient.onConfig(applyStudioHubConfig);
+            global.StudioHubClient.login(currentUser, { source: 'auto_session' });
+        }
+
         Okey101API.subscribeAppConfig((cfg) => {
-            const wasMaintenance = !!(appConfig.site && appConfig.site.maintenanceMode);
+            const wasMaintenance = isMaintenanceActive();
             appConfig = cfg;
             AdManager.applyConfig(cfg.monetization);
             if (cfg.seo && cfg.seo.ga4Id) ensureGA4(cfg.seo.ga4Id);
+            if (cfg.studioHub && cfg.studioHub.enabled && cfg.studioHub.projectKey && global.StudioHubClient) {
+                global.StudioHubClient.configureKey(cfg.studioHub.projectKey);
+            }
             renderAnnouncementBar();
             checkMobileForceUpdate(cfg.mobile);
 
-            const isMaintenanceNow = !!(cfg.site && cfg.site.maintenanceMode);
-            if (wasMaintenance !== isMaintenanceNow || !currentRoomId) {
+            if (wasMaintenance !== isMaintenanceActive() || !currentRoomId) {
                 renderCurrentView();
             } else {
                 AdManager.refreshAllSlots();
@@ -2393,6 +2547,9 @@
     global.saveUserName = function (name) {
         if (setUserName(name)) {
             currentUser = name.trim();
+            if (global.StudioHubClient) {
+                global.StudioHubClient.login(currentUser, { source: 'name_change' });
+            }
             showToast(`İsminiz "${currentUser}" olarak kaydedildi.`, 'success');
         }
     };
@@ -2403,7 +2560,14 @@
     global.onLobbySearch = onLobbySearch;
     global.setLobbyFilter = setLobbyFilter;
     global.joinRoom = joinRoom;
-    global.leaveRoom = leaveRoom;
+    global.leaveRoom = function () {
+        if (!confirm('Masadan ayrılmak istediğinize emin misiniz?')) return;
+        if (global.StudioHubClient) {
+            global.StudioHubClient.logout(currentUser, { reason: 'leave_room', roomId: currentRoomId });
+        }
+        cleanupRoomAndReturnLobby();
+        showToast('Lobiye döndünüz.', 'info');
+    };
     global.confirmJoinWithPassword = confirmJoinWithPassword;
     global.closePasswordModal = closePasswordModal;
     global.deleteRoom = deleteRoom;
@@ -2447,6 +2611,9 @@
     global.copyInviteUrlFromModal = copyInviteUrlFromModal;
     global.shareRoomLink = shareRoomLink;
     global.closeInviteModal = closeInviteModal;
+    global.openFeedbackModal = openFeedbackModal;
+    global.closeFeedbackModal = closeFeedbackModal;
+    global.submitFeedbackForm = submitFeedbackForm;
     global.sendChatMessage = sendChatMessage;
     global.toggleSettingsMenu = toggleSettingsMenu;
     global.openStaticPage = openStaticPage;

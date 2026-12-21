@@ -6,9 +6,22 @@ if (keystorePropsFile.exists()) {
     keystoreProps.load(new FileInputStream(keystorePropsFile))
 }
 
+def studioHubPropsFile = rootProject.file('studiohub.properties')
+def studioHubProps = new Properties()
+if (studioHubPropsFile.exists()) {
+    studioHubProps.load(new FileInputStream(studioHubPropsFile))
+}
+def studioHubKey = studioHubProps.getProperty('STUDIO_HUB_PROJECT_KEY', System.getenv('STUDIO_HUB_PROJECT_KEY') ?: '')
+def studioHubBaseUrl = studioHubProps.getProperty('STUDIO_HUB_BASE_URL', System.getenv('STUDIO_HUB_BASE_URL') ?: 'https://studio.msafakkus.workers.dev')
+def studioHubSlug = studioHubProps.getProperty('STUDIO_HUB_PROJECT_SLUG', System.getenv('STUDIO_HUB_PROJECT_SLUG') ?: 'okey-101')
+
 android {
     namespace "com.okey101.matik"
     compileSdk rootProject.ext.compileSdkVersion
+
+    buildFeatures {
+        buildConfig true
+    }
 
     defaultConfig {
         applicationId "com.okey101.matik"
@@ -16,6 +29,9 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3
         versionName "2.1.0"
+        buildConfigField "String", "STUDIO_HUB_BASE_URL", "\"${studioHubBaseUrl}\""
+        buildConfigField "String", "STUDIO_HUB_PROJECT_SLUG", "\"${studioHubSlug}\""
+        buildConfigField "String", "STUDIO_HUB_PROJECT_KEY", "\"${studioHubKey}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'okey101-static-v5';
+const CACHE_NAME = 'okey101-static-v6';
 const PRECACHE_URLS = [
     './index.html',
     './style.css',
     './mobile-bridge.js',
+    './studio-hub.js',
     './api-client.js',
     './ads.js',
     './script.js',
