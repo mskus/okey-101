@@ -1303,6 +1303,7 @@
     function buildFooterHTML() {
         const brand = escapeHtml(appConfig.site.brandName || '101 Matik');
         const year = new Date().getFullYear();
+        const isWeb = !MobileBridge.isNative;
         return `
             <footer class="site-footer">
                 <div class="live-pill">
@@ -1312,8 +1313,8 @@
                     <span id="active-users-names" style="opacity:0.75;"></span>
                 </div>
                 <nav class="footer-links" aria-label="Alt Menü">
-                    <button type="button" onclick="openStaticPage('rules')">101 Kuralları</button>
-                    <button type="button" onclick="openStaticPage('privacy')">Gizlilik Politikası</button>
+                    ${isWeb ? '<a href="kurallar.html">101 Kuralları</a>' : '<button type="button" onclick="openStaticPage(\'rules\')">101 Kuralları</button>'}
+                    ${isWeb ? '<a href="gizlilik.html">Gizlilik Politikası</a>' : '<button type="button" onclick="openStaticPage(\'privacy\')">Gizlilik Politikası</button>'}
                     <button type="button" onclick="openStaticPage('terms')">Kullanım Koşulları</button>
                     <button type="button" onclick="openStaticPage('about')">Hakkımızda &amp; İletişim</button>
                 </nav>
@@ -1453,6 +1454,14 @@
             <div class="ad-slot-wrapper" data-ad-slot="lobby_mid"></div>
 
             ${buildMobileAppPromoHTML()}
+
+            <section class="card prose-card" aria-label="101 Okey Yazboz Hakkında">
+                <h2 style="font-size:16px; margin-bottom:8px;">101 Matik — Canlı 101 Okey Yazboz &amp; Skor Hesaplama</h2>
+                <p style="font-size:13px; margin-bottom:10px;">
+                    101 Matik ile masadaki 4 arkadaş aynı anda kendi telefonundan bağlanıp tekli veya eşli 101 Okey skorlarını, çift açma (x2), okeyle bitiş (x2), elden bitiş (x2), elden+okey (x4) çarpanlarını ve masa adisyonunu hatasız takip edebilir.
+                    Detaylı ceza ve puanlama tablosu için <a href="kurallar.html" class="link-inline">101 Okey Kuralları Rehberi</a> sayfasını inceleyebilirsiniz.
+                </p>
+            </section>
 
             ${buildFooterHTML()}
         `;
@@ -2301,6 +2310,23 @@
         }
     }
 
+    let ga4LoadedId = '';
+
+    function ensureGA4(ga4Id) {
+        const clean = String(ga4Id || '').trim();
+        if (!clean || ga4LoadedId === clean || !/^G-[A-Z0-9]{6,15}$/i.test(clean)) return;
+        ga4LoadedId = clean;
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(clean)}`;
+        document.head.appendChild(s);
+        global.dataLayer = global.dataLayer || [];
+        function gtag() { global.dataLayer.push(arguments); }
+        global.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', clean);
+    }
+
     function init() {
         MobileBridge.init();
         applySavedTheme();
@@ -2309,6 +2335,7 @@
             const wasMaintenance = !!(appConfig.site && appConfig.site.maintenanceMode);
             appConfig = cfg;
             AdManager.applyConfig(cfg.monetization);
+            if (cfg.seo && cfg.seo.ga4Id) ensureGA4(cfg.seo.ga4Id);
             renderAnnouncementBar();
             checkMobileForceUpdate(cfg.mobile);
 

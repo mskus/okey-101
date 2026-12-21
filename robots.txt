@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin.js
+Disallow: /admin.css
+Disallow: /database.rules.json
+
+# Yandex için dinamik oda parametresini temizle (duplicate content önleme)
+User-agent: Yandex
+Allow: /
+Disallow: /admin.html
+Clean-param: room&page /
+
+Sitemap: https://mskus.github.io/okey-101/sitemap.xml

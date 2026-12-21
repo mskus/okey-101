@@ -297,6 +297,7 @@
         if (activeTab === 'dashboard') tabContent = buildDashboardTab();
         else if (activeTab === 'ads') tabContent = buildAdsTab();
         else if (activeTab === 'mobile') tabContent = buildMobileTab();
+        else if (activeTab === 'seo') tabContent = buildSeoTab();
         else if (activeTab === 'rooms') tabContent = buildRoomsTab();
         else if (activeTab === 'site') tabContent = buildSiteTab();
 
@@ -307,7 +308,7 @@
                         <img src="logo.png" alt="101 Matik" class="topbar-logo">
                         <div class="topbar-title-group">
                             <span class="topbar-title">101 Matik — Yönetici Paneli</span>
-                            <span class="topbar-subtitle">AdSense, AdMob, Mobil Altyapı &amp; Masa Yönetimi</span>
+                            <span class="topbar-subtitle">AdSense, AdMob, SEO &amp; Masa Yönetimi</span>
                         </div>
                     </div>
                     <div class="topbar-actions">
@@ -318,9 +319,10 @@
 
                 <nav class="admin-tabs" aria-label="Yönetim Sekmeleri">
                     <button type="button" class="admin-tab ${activeTab === 'dashboard' ? 'active' : ''}" onclick="setTab('dashboard')">📊 Genel Bakış</button>
-                    <button type="button" class="admin-tab ${activeTab === 'ads' ? 'active' : ''}" onclick="setTab('ads')">💰 Reklam &amp; AdSense</button>
+                    <button type="button" class="admin-tab ${activeTab === 'ads' ? 'active' : ''}" onclick="setTab('ads')">💰 Web Reklam (AdSense)</button>
                     <button type="button" class="admin-tab ${activeTab === 'mobile' ? 'active' : ''}" onclick="setTab('mobile')">📱 Mobil &amp; AdMob</button>
-                    <button type="button" class="admin-tab ${activeTab === 'rooms' ? 'active' : ''}" onclick="setTab('rooms')">🃏 Aktif Masalar (${liveStats.rooms.length})</button>
+                    <button type="button" class="admin-tab ${activeTab === 'seo' ? 'active' : ''}" onclick="setTab('seo')">🔍 SEO &amp; Alan Adı</button>
+                    <button type="button" class="admin-tab ${activeTab === 'rooms' ? 'active' : ''}" onclick="setTab('rooms')">🃏 Masalar (${liveStats.rooms.length})</button>
                     <button type="button" class="admin-tab ${activeTab === 'site' ? 'active' : ''}" onclick="setTab('site')">⚙️ Site &amp; Güvenlik</button>
                 </nav>
 
@@ -727,6 +729,14 @@
                         <label>iOS Interstitial (Geçiş) ID</label>
                         <input type="text" id="admob-ios-inter" value="${escapeHtml(admob.iosInterstitialId || '')}" placeholder="ca-app-pub-xxxx/yyyy">
                     </div>
+                    <div class="field-group">
+                        <label>Android Rewarded (Ödüllü) ID</label>
+                        <input type="text" id="admob-android-rew" value="${escapeHtml(admob.androidRewardedId || '')}" placeholder="ca-app-pub-xxxx/yyyy">
+                    </div>
+                    <div class="field-group">
+                        <label>iOS Rewarded (Ödüllü) ID</label>
+                        <input type="text" id="admob-ios-rew" value="${escapeHtml(admob.iosRewardedId || '')}" placeholder="ca-app-pub-xxxx/yyyy">
+                    </div>
                 </div>
             </section>
 
@@ -758,6 +768,8 @@
         admob.iosBannerId = ($('#admob-ios-banner').value || '').trim();
         admob.androidInterstitialId = ($('#admob-android-inter').value || '').trim();
         admob.iosInterstitialId = ($('#admob-ios-inter').value || '').trim();
+        admob.androidRewardedId = ($('#admob-android-rew').value || '').trim();
+        admob.iosRewardedId = ($('#admob-ios-rew').value || '').trim();
 
         try {
             await db.ref('config/mobile').set(mob);
@@ -766,6 +778,102 @@
         } catch (err) {
             showToast('Kaydedilemedi: ' + err.message, 'error');
         }
+    }
+
+    function buildSeoTab() {
+        const seo = configState.seo || Okey101API.DEFAULT_SEO_CONFIG;
+        const domain = (seo.customDomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+        const baseUrl = domain ? `https://${domain}` : 'https://mskus.github.io/okey-101';
+        const pubId = ((configState.monetization && configState.monetization.adsense && configState.monetization.adsense.publisherId) || '').replace(/^ca-/, '');
+        const appAdsLine = pubId ? `google.com, ${pubId}, DIRECT, f08c47fec0942fa0` : '# Önce Web Reklam sekmesinden ca-pub-... Publisher ID girin';
+
+        const robotsTxt = `User-agent: *\nAllow: /\nDisallow: /admin.html\n\nUser-agent: Yandex\nAllow: /\nDisallow: /admin.html\nClean-param: room&page /\n\nSitemap: ${baseUrl}/sitemap.xml`;
+        const metaSnippet = [
+            seo.googleVerify ? `<meta name="google-site-verification" content="${seo.googleVerify}">` : '<!-- Google Search Console doğrulama kodunu yukarıya girin -->',
+            seo.yandexVerify ? `<meta name="yandex-verification" content="${seo.yandexVerify}">` : '<!-- Yandex Webmaster doğrulama kodunu yukarıya girin -->',
+            seo.bingVerify ? `<meta name="msvalidate.01" content="${seo.bingVerify}">` : '<!-- Bing Webmaster doğrulama kodunu yukarıya girin -->'
+        ].join('\n');
+
+        return `
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🌐 Alan Adı &amp; Arama Motoru Ayarları (Google, Yandex, Bing)</h2>
+                </div>
+                <p class="modal-desc" style="margin-bottom:14px;">
+                    <strong>Önemli:</strong> Google AdSense onayı ve <code>ads.txt</code> / <code>app-ads.txt</code> doğrulaması için özel alan adı (örn. <code>101matik.com</code>) önerilir. GitHub Pages barındırması ücretsiz kalmaya devam eder.
+                </p>
+                <div class="admin-grid-2">
+                    <div class="field-group">
+                        <label>Özel Alan Adınız (Domain — Opsiyonel)</label>
+                        <input type="text" id="seo-domain" value="${escapeHtml(seo.customDomain || '')}" placeholder="Örn: 101matik.com">
+                        <span class="field-hint">Boş bırakılırsa https://mskus.github.io/okey-101 kullanılır.</span>
+                    </div>
+                    <div class="field-group">
+                        <label>Google Analytics 4 Ölçüm Kimliği (GA4)</label>
+                        <input type="text" id="seo-ga4" value="${escapeHtml(seo.ga4Id || '')}" placeholder="G-XXXXXXXXXX">
+                        <span class="field-hint">Girildiğinde sitede otomatik aktif olur.</span>
+                    </div>
+                    <div class="field-group">
+                        <label>Google Search Console Doğrulama Kodu</label>
+                        <input type="text" id="seo-google-verify" value="${escapeHtml(seo.googleVerify || '')}" placeholder="content değeri">
+                    </div>
+                    <div class="field-group">
+                        <label>Yandex Webmaster Doğrulama Kodu</label>
+                        <input type="text" id="seo-yandex-verify" value="${escapeHtml(seo.yandexVerify || '')}" placeholder="content değeri">
+                    </div>
+                    <div class="field-group">
+                        <label>Bing Webmaster (msvalidate.01) Kodu</label>
+                        <input type="text" id="seo-bing-verify" value="${escapeHtml(seo.bingVerify || '')}" placeholder="content değeri">
+                    </div>
+                </div>
+                <button type="button" class="btn-primary" onclick="saveSeoConfig()">💾 SEO Ayarlarını Kaydet</button>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">📋 Otomatik Oluşturulan Dosya İçerikleri</h2>
+                </div>
+                <div class="field-group">
+                    <label>1. Arama Motoru Doğrulama Meta Etiketleri (index.html &lt;head&gt; içine)</label>
+                    <pre class="code-preview" id="seo-meta-preview">${escapeHtml(metaSnippet)}</pre>
+                    <button type="button" class="btn-outline btn-sm" onclick="copyTextById('seo-meta-preview')">Meta Etiketlerini Kopyala</button>
+                </div>
+                <div class="field-group">
+                    <label>2. robots.txt (${escapeHtml(baseUrl)}/robots.txt)</label>
+                    <pre class="code-preview" id="seo-robots-preview">${escapeHtml(robotsTxt)}</pre>
+                    <button type="button" class="btn-outline btn-sm" onclick="copyTextById('seo-robots-preview')">robots.txt Kopyala</button>
+                </div>
+                <div class="field-group">
+                    <label>3. app-ads.txt (Google Play AdMob için — ${escapeHtml(baseUrl)}/app-ads.txt)</label>
+                    <pre class="code-preview" id="seo-appads-preview">${escapeHtml(appAdsLine)}</pre>
+                    <button type="button" class="btn-outline btn-sm" onclick="copyTextById('seo-appads-preview')">app-ads.txt Kopyala</button>
+                </div>
+            </section>
+        `;
+    }
+
+    async function saveSeoConfig() {
+        const seo = {
+            customDomain: ($('#seo-domain').value || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, ''),
+            ga4Id: ($('#seo-ga4').value || '').trim(),
+            googleVerify: ($('#seo-google-verify').value || '').trim(),
+            yandexVerify: ($('#seo-yandex-verify').value || '').trim(),
+            bingVerify: ($('#seo-bing-verify').value || '').trim()
+        };
+        configState.seo = seo;
+        try {
+            await db.ref('config/seo').set(seo);
+            showToast('SEO & Alan Adı ayarları kaydedildi!', 'success');
+            renderAdminApp();
+        } catch (err) {
+            showToast('Kaydedilemedi: ' + err.message, 'error');
+        }
+    }
+
+    function copyTextById(elId) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        navigator.clipboard.writeText(el.textContent).then(() => showToast('Panoya kopyalandı!', 'success'));
     }
 
     function buildRoomsTab() {
@@ -969,6 +1077,8 @@
     global.copyAdsTxt = copyAdsTxt;
     global.saveAdsConfig = saveAdsConfig;
     global.saveMobileConfig = saveMobileConfig;
+    global.saveSeoConfig = saveSeoConfig;
+    global.copyTextById = copyTextById;
     global.adminDeleteRoom = adminDeleteRoom;
     global.cleanupOldRooms = cleanupOldRooms;
     global.saveSiteConfig = saveSiteConfig;

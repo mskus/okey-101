@@ -1,0 +1,3 @@
+# Google AdMob app-ads.txt (Google Play & App Store mobil uygulama reklam doğrulaması)
+# Admin paneli -> Mobil & AdMob sekmesinden oluşturulan satırı buraya yapıştırın:
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

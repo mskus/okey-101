@@ -172,32 +172,59 @@
 
         ads: {
             config: null,
+            initPromise: null,
+            bannerVisible: false,
             configure(admobConfig) {
                 this.config = admobConfig || null;
-                if (isNativeApp && admobConfig) {
-                    postNativeMessage('admob:configure', admobConfig);
+                if (!isNativeApp || !admobConfig) return;
+
+                const capPlugins = global.Capacitor && global.Capacitor.Plugins;
+                if (capPlugins && capPlugins.AdMob && typeof capPlugins.AdMob.initialize === 'function' && !this.initPromise) {
+                    this.initPromise = capPlugins.AdMob.initialize({
+                        initializeForTesting: !!admobConfig.testMode
+                    }).catch(() => {});
+                }
+                postNativeMessage('admob:configure', admobConfig);
+            },
+            async ensureInitialized() {
+                if (this.initPromise) {
+                    try { await this.initPromise; } catch (_) {}
+                    return;
+                }
+                const capPlugins = global.Capacitor && global.Capacitor.Plugins;
+                if (capPlugins && capPlugins.AdMob && typeof capPlugins.AdMob.initialize === 'function') {
+                    this.initPromise = capPlugins.AdMob.initialize({
+                        initializeForTesting: !!(this.config && this.config.testMode)
+                    }).catch(() => {});
+                    try { await this.initPromise; } catch (_) {}
                 }
             },
-            showBanner(position) {
+            async showBanner(position) {
                 if (!isNativeApp || !this.config || !this.config.enabled) return false;
+                if (this.bannerVisible) return true;
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 const isIos = platform.startsWith('ios');
                 const adId = isIos ? this.config.iosBannerId : this.config.androidBannerId;
                 if (!adId) return false;
 
                 if (capPlugins && capPlugins.AdMob) {
+                    await this.ensureInitialized();
+                    this.bannerVisible = true;
                     capPlugins.AdMob.showBanner({
                         adId: adId,
                         adSize: 'ADAPTIVE_BANNER',
                         position: position === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER',
+                        margin: 0,
                         isTesting: !!this.config.testMode
-                    }).catch(() => {});
+                    }).catch(() => { this.bannerVisible = false; });
                     return true;
                 }
+                this.bannerVisible = true;
                 return postNativeMessage('admob:showBanner', { adId, position: position || 'bottom' });
             },
             hideBanner() {
                 if (!isNativeApp) return false;
+                this.bannerVisible = false;
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 if (capPlugins && capPlugins.AdMob) {
                     capPlugins.AdMob.hideBanner().catch(() => {});
@@ -205,7 +232,7 @@
                 }
                 return postNativeMessage('admob:hideBanner', {});
             },
-            showInterstitial() {
+            async showInterstitial() {
                 if (!isNativeApp || !this.config || !this.config.enabled) return false;
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 const isIos = platform.startsWith('ios');
@@ -213,6 +240,7 @@
                 if (!adId) return false;
 
                 if (capPlugins && capPlugins.AdMob) {
+                    await this.ensureInitialized();
                     capPlugins.AdMob.prepareInterstitial({
                         adId: adId,
                         isTesting: !!this.config.testMode
@@ -220,6 +248,23 @@
                     return true;
                 }
                 return postNativeMessage('admob:showInterstitial', { adId });
+            },
+            async showRewarded() {
+                if (!isNativeApp || !this.config || !this.config.enabled) return false;
+                const capPlugins = global.Capacitor && global.Capacitor.Plugins;
+                const isIos = platform.startsWith('ios');
+                const adId = isIos ? this.config.iosRewardedId : this.config.androidRewardedId;
+                if (!adId) return false;
+
+                if (capPlugins && capPlugins.AdMob) {
+                    await this.ensureInitialized();
+                    capPlugins.AdMob.prepareRewardVideoAd({
+                        adId: adId,
+                        isTesting: !!this.config.testMode
+                    }).then(() => capPlugins.AdMob.showRewardVideoAd()).catch(() => {});
+                    return true;
+                }
+                return postNativeMessage('admob:showRewarded', { adId });
             }
         }
     };
