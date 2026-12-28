@@ -6,7 +6,7 @@
 (function (global) {
     'use strict';
 
-    const APP_VERSION = '2.1.0';
+    const APP_VERSION = '2.2.0';
     let wakeLockSentinel = null;
 
     function detectPlatform() {
@@ -174,18 +174,62 @@
             config: null,
             initPromise: null,
             bannerVisible: false,
+            bannerListenerBound: false,
+            interstitialReady: false,
+            interstitialLoading: false,
+            lastInterstitialAt: 0,
+            MIN_INTERSTITIAL_COOLDOWN_MS: 90000,
+
             configure(admobConfig) {
                 this.config = admobConfig || null;
                 if (!isNativeApp || !admobConfig) return;
 
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
-                if (capPlugins && capPlugins.AdMob && typeof capPlugins.AdMob.initialize === 'function' && !this.initPromise) {
-                    this.initPromise = capPlugins.AdMob.initialize({
-                        initializeForTesting: !!admobConfig.testMode
-                    }).catch(() => {});
+                if (capPlugins && capPlugins.AdMob) {
+                    if (!this.initPromise && typeof capPlugins.AdMob.initialize === 'function') {
+                        this.initPromise = this._initWithConsent(capPlugins.AdMob, admobConfig);
+                    }
+                    if (!this.bannerListenerBound && typeof capPlugins.AdMob.addListener === 'function') {
+                        this.bannerListenerBound = true;
+                        try {
+                            capPlugins.AdMob.addListener('bannerAdSizeChanged', (info) => {
+                                if (info && info.height > 0) {
+                                    document.body.style.setProperty('--admob-banner-h', `${Math.ceil(info.height) + 4}px`);
+                                }
+                            });
+                            capPlugins.AdMob.addListener('interstitialAdDismissed', () => {
+                                this.interstitialReady = false;
+                                this.preloadInterstitial();
+                            });
+                            capPlugins.AdMob.addListener('interstitialAdFailedToLoad', () => {
+                                this.interstitialReady = false;
+                                this.interstitialLoading = false;
+                            });
+                        } catch (_) {}
+                    }
                 }
                 postNativeMessage('admob:configure', admobConfig);
+                if (admobConfig.enabled) {
+                    this.preloadInterstitial();
+                }
             },
+
+            async _initWithConsent(admobPlugin, admobConfig) {
+                try {
+                    await admobPlugin.initialize({
+                        initializeForTesting: !!admobConfig.testMode
+                    });
+                    if (typeof admobPlugin.requestConsentInfo === 'function') {
+                        const info = await admobPlugin.requestConsentInfo({
+                            debugGeography: admobConfig.testMode ? 1 : 0
+                        }).catch(() => null);
+                        if (info && info.isConsentFormAvailable && info.status === 'REQUIRED' && typeof admobPlugin.showConsentForm === 'function') {
+                            await admobPlugin.showConsentForm().catch(() => {});
+                        }
+                    }
+                } catch (_) {}
+            },
+
             async ensureInitialized() {
                 if (this.initPromise) {
                     try { await this.initPromise; } catch (_) {}
@@ -193,12 +237,11 @@
                 }
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 if (capPlugins && capPlugins.AdMob && typeof capPlugins.AdMob.initialize === 'function') {
-                    this.initPromise = capPlugins.AdMob.initialize({
-                        initializeForTesting: !!(this.config && this.config.testMode)
-                    }).catch(() => {});
+                    this.initPromise = this._initWithConsent(capPlugins.AdMob, this.config || { testMode: false });
                     try { await this.initPromise; } catch (_) {}
                 }
             },
+
             async showBanner(position) {
                 if (!isNativeApp || !this.config || !this.config.enabled) return false;
                 if (this.bannerVisible) return true;
@@ -227,10 +270,13 @@
                 document.body.classList.add('admob-banner-active');
                 return postNativeMessage('admob:showBanner', { adId, position: position || 'bottom' });
             },
+
             hideBanner() {
                 if (!isNativeApp) return false;
+                if (!this.bannerVisible) return true;
                 this.bannerVisible = false;
                 document.body.classList.remove('admob-banner-active');
+                document.body.style.removeProperty('--admob-banner-h');
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 if (capPlugins && capPlugins.AdMob) {
                     capPlugins.AdMob.hideBanner().catch(() => {});
@@ -238,23 +284,59 @@
                 }
                 return postNativeMessage('admob:hideBanner', {});
             },
+
+            async preloadInterstitial() {
+                if (!isNativeApp || !this.config || !this.config.enabled) return false;
+                if (this.interstitialReady || this.interstitialLoading) return true;
+                const capPlugins = global.Capacitor && global.Capacitor.Plugins;
+                const isIos = platform.startsWith('ios');
+                const adId = isIos ? this.config.iosInterstitialId : this.config.androidInterstitialId;
+                if (!adId || !capPlugins || !capPlugins.AdMob) return false;
+
+                this.interstitialLoading = true;
+                try {
+                    await this.ensureInitialized();
+                    await capPlugins.AdMob.prepareInterstitial({
+                        adId: adId,
+                        isTesting: !!this.config.testMode
+                    });
+                    this.interstitialReady = true;
+                } catch (_) {
+                    this.interstitialReady = false;
+                } finally {
+                    this.interstitialLoading = false;
+                }
+                return this.interstitialReady;
+            },
+
             async showInterstitial() {
                 if (!isNativeApp || !this.config || !this.config.enabled) return false;
+                const now = Date.now();
+                if (now - this.lastInterstitialAt < this.MIN_INTERSTITIAL_COOLDOWN_MS) {
+                    return false;
+                }
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
                 const isIos = platform.startsWith('ios');
                 const adId = isIos ? this.config.iosInterstitialId : this.config.androidInterstitialId;
                 if (!adId) return false;
 
                 if (capPlugins && capPlugins.AdMob) {
-                    await this.ensureInitialized();
-                    capPlugins.AdMob.prepareInterstitial({
-                        adId: adId,
-                        isTesting: !!this.config.testMode
-                    }).then(() => capPlugins.AdMob.showInterstitial()).catch(() => {});
+                    if (!this.interstitialReady) {
+                        // Preload for next natural break instead of surprising the user mid-action
+                        this.preloadInterstitial();
+                        return false;
+                    }
+                    this.interstitialReady = false;
+                    this.lastInterstitialAt = now;
+                    capPlugins.AdMob.showInterstitial().catch(() => {
+                        this.preloadInterstitial();
+                    });
                     return true;
                 }
+                this.lastInterstitialAt = now;
                 return postNativeMessage('admob:showInterstitial', { adId });
             },
+
             async showRewarded() {
                 if (!isNativeApp || !this.config || !this.config.enabled) return false;
                 const capPlugins = global.Capacitor && global.Capacitor.Plugins;
@@ -263,12 +345,17 @@
                 if (!adId) return false;
 
                 if (capPlugins && capPlugins.AdMob) {
-                    await this.ensureInitialized();
-                    capPlugins.AdMob.prepareRewardVideoAd({
-                        adId: adId,
-                        isTesting: !!this.config.testMode
-                    }).then(() => capPlugins.AdMob.showRewardVideoAd()).catch(() => {});
-                    return true;
+                    try {
+                        await this.ensureInitialized();
+                        await capPlugins.AdMob.prepareRewardVideoAd({
+                            adId: adId,
+                            isTesting: !!this.config.testMode
+                        });
+                        await capPlugins.AdMob.showRewardVideoAd();
+                        return true;
+                    } catch (_) {
+                        return false;
+                    }
                 }
                 return postNativeMessage('admob:showRewarded', { adId });
             }

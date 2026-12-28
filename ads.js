@@ -64,11 +64,20 @@
             global.MobileBridge.ads.configure(cfg.admob);
         }
 
-        if (!cfg || !cfg.enabled) return;
+        if (!cfg || !cfg.enabled) {
+            if (global.MobileBridge && global.MobileBridge.isNative) {
+                global.MobileBridge.ads.hideBanner();
+            }
+            return;
+        }
 
-        // If native app with AdMob enabled, show native banner instead of web AdSense
-        if (global.MobileBridge && global.MobileBridge.isNative && cfg.admob && cfg.admob.enabled) {
-            global.MobileBridge.ads.showBanner('bottom');
+        // If native app: use AdMob only (never Web AdSense in WebView)
+        if (global.MobileBridge && global.MobileBridge.isNative) {
+            if (cfg.admob && cfg.admob.enabled) {
+                global.MobileBridge.ads.showBanner('bottom');
+            } else {
+                global.MobileBridge.ads.hideBanner();
+            }
             return;
         }
 
@@ -226,7 +235,18 @@
         }
     }
 
+    function onMatchFinished() {
+        const cfg = monetizationConfig;
+        if (!cfg || !cfg.enabled || !cfg.admob || !cfg.admob.enabled) return;
+        roundCounterSinceInterstitial = 0;
+        if (global.MobileBridge && global.MobileBridge.isNative) {
+            global.MobileBridge.ads.showInterstitial();
+        }
+    }
+
     function showConsentBannerIfNeeded() {
+        // Native apps use Google UMP consent via AdMob SDK instead of web cookie banner
+        if (global.MobileBridge && global.MobileBridge.isNative) return;
         if (getConsent()) return;
         const banner = document.getElementById('cookie-consent-banner');
         if (banner) banner.hidden = false;
@@ -242,6 +262,7 @@
         renderSlot,
         refreshAllSlots,
         onRoundCompleted,
+        onMatchFinished,
         showConsentBannerIfNeeded,
         acceptConsent() { setConsent('accepted'); },
         essentialOnlyConsent() { setConsent('essential'); },

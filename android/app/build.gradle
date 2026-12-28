@@ -27,8 +27,8 @@ android {
         applicationId "com.okey101.matik"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "2.1.0"
+        versionCode 4
+        versionName "2.2.0"
         buildConfigField "String", "STUDIO_HUB_BASE_URL", "\"${studioHubBaseUrl}\""
         buildConfigField "String", "STUDIO_HUB_PROJECT_SLUG", "\"${studioHubSlug}\""
         buildConfigField "String", "STUDIO_HUB_PROJECT_KEY", "\"${studioHubKey}\""

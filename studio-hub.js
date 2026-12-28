@@ -11,8 +11,8 @@
     const BASE_URL = (env.baseUrl || 'https://studio.msafakkus.workers.dev').replace(/\/+$/, '');
     const PROJECT_SLUG = env.projectSlug || 'okey-101';
     const PACKAGE_ID = env.packageId || 'com.okey101.matik';
-    const APP_VERSION = (global.MobileBridge && global.MobileBridge.version) || '2.1.0';
-    const VERSION_CODE = 3;
+    const APP_VERSION = (global.MobileBridge && global.MobileBridge.version) || '2.2.0';
+    const VERSION_CODE = 4;
 
     const OFFICIAL_LINKS = {
         project_page: `${BASE_URL}/projects/${PROJECT_SLUG}`,

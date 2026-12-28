@@ -1,4 +1,4 @@
-const CACHE_NAME = 'okey101-static-v6';
+const CACHE_NAME = 'okey101-static-v7';
 const PRECACHE_URLS = [
     './index.html',
     './style.css',

@@ -194,6 +194,7 @@
        AUDIO & THEME
        ============================================ */
     const audioManager = {
+        cache: {},
         urls: {
             join_room: 'https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3',
             add_penalty: 'https://assets.mixkit.co/active_storage/sfx/2997/2997-preview.mp3',
@@ -209,8 +210,15 @@
             const url = this.urls[key];
             if (!url) return;
             try {
-                const a = new Audio(url);
-                a.volume = (key === 'success' || key === 'error' || key === 'warning' || key === 'info') ? 0.35 : 0.6;
+                let a = this.cache[key];
+                if (!a) {
+                    a = new Audio(url);
+                    a.preload = 'none';
+                    a.volume = (key === 'success' || key === 'error' || key === 'warning' || key === 'info') ? 0.35 : 0.6;
+                    this.cache[key] = a;
+                } else {
+                    a.currentTime = 0;
+                }
                 a.play().catch(() => {});
             } catch (_) {}
         }
@@ -497,6 +505,10 @@
         if (lobbyListRef) {
             lobbyListRef.off();
             lobbyListRef = null;
+        }
+        if (lobbyCleanupTimer) {
+            clearInterval(lobbyCleanupTimer);
+            lobbyCleanupTimer = null;
         }
     }
 
@@ -1038,6 +1050,7 @@
         saveState();
         audioManager.play('game_over');
         showToast('Maç arşive eklendi!', 'success');
+        AdManager.onMatchFinished();
         renderCurrentView();
     }
 
@@ -2323,6 +2336,7 @@
             closeDeleteModal();
             closeAdisyonPriceModal();
             closeCustomPenaltyModal();
+            closeFeedbackModal();
             closeAllDrawers();
         }
         if (e.key === 'Enter') {
@@ -2476,6 +2490,10 @@
     function init() {
         MobileBridge.init();
         applySavedTheme();
+        // Cold-start native AdMob immediately using default/cached config
+        if (MobileBridge.isNative) {
+            AdManager.applyConfig(appConfig.monetization);
+        }
 
         if (global.StudioHubClient) {
             global.StudioHubClient.init();
